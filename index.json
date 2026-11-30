@@ -881,6 +881,17 @@
             },
             "discord": {}
           }
+        },
+        "2.2.1": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/34e51f355d63936fb36d3682a05e4931d3e8fa7e/pool/dariuss.music-controls@2.2.1.zip",
+          "sha256": "1a4737e38cb37402f6544e2f874da2abadd6c5601a942dd233862658a8b691ff",
+          "size": 33619,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {}
+          }
         }
       },
       "name": "Music Controls",
@@ -892,7 +903,7 @@
         "zaveqo <879393496627306587>"
       ],
       "channels": {
-        "latest": "2.2.0"
+        "latest": "2.2.1"
       }
     },
     "dariuss.performance-monitor": {
