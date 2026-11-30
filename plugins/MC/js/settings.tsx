@@ -65,7 +65,7 @@ const GUIDE: [string, string, string][] = [
 	[
 		'Shuffle and repeat',
 		'ArrowsLeftRightIcon',
-		'Only the buttons the playing app supports are shown: an app without shuffle, repeat, previous or next gets no button for it, and seeking is off where the app does not allow it. Search is shown while Spotify plays.',
+		'Only the buttons the playing app supports are shown: an app without shuffle, repeat, previous or next gets no button for it, and seeking is off where the app does not allow it. Search is shown for Spotify, playing or paused, and while no other app plays.',
 	],
 	[
 		'Search and queue',

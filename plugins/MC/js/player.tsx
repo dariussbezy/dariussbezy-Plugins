@@ -666,12 +666,16 @@ export function PlayerBody({
 		.filter(id => id !== 'Repeat' || playback.canRepeat)
 		.filter(id => id !== 'Previous' || playback.canPrevious !== false)
 		.filter(id => id !== 'Next' || playback.canNext !== false)
-		// Search finds songs on Spotify and plays them there, so only while Spotify plays.
+		// Search finds songs on Spotify and plays them there: shown for Spotify, playing or paused,
+		// and while nothing else plays; never while another app is playing.
 		.filter(
 			id =>
 				id !== 'Search' ||
 				preview ||
-				(playback.source === 'spotify' && music.spotifyConnected),
+				(music.spotifyConnected &&
+					(playback.source === 'spotify' ||
+						playback.packageName === 'com.spotify.music' ||
+						!playback.playing)),
 		)
 	const controls = buttons.map(id => (
 		<ControlButton key={id} id={id} playback={playback} />
