@@ -27,6 +27,7 @@ Install from the **latest** channel and enable **Allow updates**.
 | [No Onboarding Delay](plugins/NOD/README.md) | Skips the slow waits in server onboarding. |
 | [No Tap Mention](plugins/NTM/README.md) | Disable tapping a message author's name to insert a mention. |
 | [Performance Monitor](plugins/PM/README.md) | See how much time each plugin takes and find the ones that slow Discord down. |
+| [Profile Colors Picker](plugins/PTC/README.md) | **Nitro Boost subscribers only.** Pick your profile's two theme colors by hand, from ready-made pairs, from your banner, or with AI. |
 | [Quick Translate](plugins/QT/README.md) | Translate messages and drafts with Google, Microsoft, DeepL or Groq AI. |
 | [Show Blocked](plugins/SB/README.md) | Show messages from blocked and ignored users as normal messages, with options for pings, DMs and exclusions. |
 | [Transparent YOUBAR](plugins/TY/README.md) | Make the YouBar transparent, in the same style as the Music Controls player. |
@@ -37,4 +38,4 @@ Midnight's colors, Figtree font and moon icon are selected under **Settings → 
 
 ## Credits
 
-Plugin adaptations by dariussbezy with Claude & Codex. Music Controls with [coder.gg](https://github.com/il1ll) and kmmiio99o.dev. Midnight was originally created by [refact0r](https://github.com/refact0r/midnight-discord), with Figtree by Erik Kennedy and the Font Awesome moon icon.
+Plugin adaptations by dariussbezy with Claude & Codex. Music Controls with [coder.gg](https://github.com/il1ll) and zaveqo. Midnight was originally created by [refact0r](https://github.com/refact0r/midnight-discord), with Figtree by Erik Kennedy and the Font Awesome moon icon.
