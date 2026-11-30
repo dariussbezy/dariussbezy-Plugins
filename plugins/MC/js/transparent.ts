@@ -283,9 +283,17 @@ export function TransparentBlur({
 	frosted?: boolean
 }): ReactElement | null {
 	if (!frosted) return null
-	const View = findBlurView()
-	if (!View) return null
-	return createElement(View, {
+	const Blur = findBlurView()
+	// custom: without Discord's native blur on this phone, a milky white layer stands in for frosted glass
+	if (!Blur)
+		return createElement(View, {
+			pointerEvents: 'none',
+			style: [
+				StyleSheet.absoluteFill,
+				{ backgroundColor: `rgba(${WHITE},${dark ? 0.14 : 0.3})` },
+			],
+		})
+	return createElement(Blur, {
 		pointerEvents: 'none',
 		style: StyleSheet.absoluteFill,
 		blurAmount: 0.5,

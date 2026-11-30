@@ -661,18 +661,26 @@ export function PlayerBody({
 		['Shuffle', 'Previous', 'Play', 'Next', 'Repeat', 'Search'] as const
 	)
 		.filter(id => settings[`${mode}${id}` as keyof Settings])
-		// Hidden where the player cannot do them (SoundCloud, media keys).
+		// Only what the app that plays can do (SoundCloud has no shuffle, some apps no previous...).
 		.filter(id => id !== 'Shuffle' || playback.canShuffle)
 		.filter(id => id !== 'Repeat' || playback.canRepeat)
-		// Search finds songs on Spotify, so it needs Discord's Spotify connection.
-		.filter(id => id !== 'Search' || music.spotifyConnected || preview)
+		.filter(id => id !== 'Previous' || playback.canPrevious !== false)
+		.filter(id => id !== 'Next' || playback.canNext !== false)
+		// Search finds songs on Spotify and plays them there, so only while Spotify plays.
+		.filter(
+			id =>
+				id !== 'Search' ||
+				preview ||
+				(playback.source === 'spotify' && music.spotifyConnected),
+		)
 	const controls = buttons.map(id => (
 		<ControlButton key={id} id={id} playback={playback} />
 	))
 	const seekProps: SeekProps = {
 		progress,
 		duration: playback.duration,
-		disabled: preview || music.busy || !playback.duration,
+		disabled:
+			preview || music.busy || !playback.duration || playback.canSeek === false,
 		onPreview: setDragFraction,
 		onSeek: fraction => control('seek', fraction * playback.duration),
 	}

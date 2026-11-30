@@ -2,14 +2,14 @@
 	"format": 1,
 	"id": "dariuss.music-controls",
 	"name": "Music Controls",
-	"description": "Control Spotify, YouTube Music and SoundCloud from a player above the YouBar. Spotify works on Android and iOS; YouTube Music and SoundCloud need the Music Controls app on Android.",
+	"description": "A music player above the YouBar for Spotify and, on Android, any music app.",
 	"author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
 	"contributors": [
 		"coder.gg <1099039269391171765> (https://il1ll.github.io \"Website\") (https://github.com/il1ll \"GitHub\")",
 		"zaveqo <879393496627306587>"
 	],
 	"icon": "MusicIcon",
-	"version": "2.1.1",
+	"version": "2.2.0",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"

@@ -1,7 +1,9 @@
 import { Dispatcher } from '@valenced/discord/common/flux'
 import { lookupModule } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
+import { getSettings } from './shared'
 import type { Playback } from './music'
+import type { Settings, StatusType } from './shared'
 
 /**
  * The Discord application the listening status belongs to. Discord drops local activities without
@@ -17,6 +19,8 @@ const YOUTUBE_MUSIC_CLIENTS = new Set([
 	'it.vfsfitvnm.vimusic', // ViMusic
 	'app.vitune.android', // ViTune
 	'com.maxrave.simpmusic', // SimpMusic
+	'moe.koiverse.archivetune', // ArchiveTune
+	'com.anitail.music', // Anitail
 ])
 
 /**
@@ -34,13 +38,65 @@ export function listeningApp(
 		pkg.includes('youtube.music') ||
 		pkg.includes('youtubemusic') ||
 		YOUTUBE_MUSIC_CLIENTS.has(pkg) ||
-		/\b(youtube|yt) ?music\b/.test(name)
+		/\b(youtube|yt) ?music\b/.test(name) ||
+		/\b(archivetune|metrolist|innertune|outertune|vimusic|simpmusic)\b/.test(
+			name,
+		)
 	)
 		return 'YouTube Music'
 	if (pkg.includes('soundcloud') || name.includes('soundcloud'))
 		return 'SoundCloud'
 	return undefined
 }
+/**
+ * The name after "Listening to" for this playback, or undefined when it gets no status: Spotify
+ * shows its own, and other apps only count when they are music apps, were switched on in the
+ * settings, or "Any media" is on.
+ */
+export function statusNameOf(
+	playback: Playback | null | undefined,
+	settings: Settings = getSettings(),
+) {
+	if (playback?.source !== 'bridge') return undefined
+	const pkg = playback.packageName ?? ''
+	const app = pkg ? settings.apps[pkg] : undefined
+	const known = listeningApp(pkg, playback.app)
+	const counts = app
+		? app.status || settings.anyMedia
+		: !!known || settings.anyMedia
+	if (!counts) return undefined
+	return (
+		app?.label.trim() ||
+		settings.statusName.trim() ||
+		known ||
+		playback.app ||
+		app?.name ||
+		'Music'
+	)
+}
+
+/** Discord's activity types. */
+const ActivityTypes: Record<StatusType, number> = {
+	playing: 0,
+	listening: 2,
+	watching: 3,
+}
+
+/** A custom status line with {title}, {artist}, {album} and {app} filled in; undefined when too short. */
+function line(template: string, playback: Playback, fallback: string) {
+	const text = template.trim()
+		? template
+				.replace(/\{title\}/gi, playback.title)
+				.replace(/\{artist\}/gi, playback.artist)
+				.replace(/\{album\}/gi, playback.album ?? '')
+				.replace(/\{app\}/gi, playback.app ?? '')
+				.replace(/\s+/g, ' ')
+				.trim()
+		: fallback
+	// Discord takes 2 to 128 characters per line.
+	return text.length >= 2 ? text.slice(0, 128) : undefined
+}
+
 const SOCKET_ID = 'dariuss.music-controls'
 /** A seek moves the start time; smaller drifts come from polling and are ignored. */
 const DRIFT_MS = 3000
@@ -51,8 +107,6 @@ const DRIFT_MS = 3000
 const MIN_GAP_MS = 15_000
 /** How long a new song waits for its cover before the status is sent without one. */
 const COVER_WAIT_MS = 4000
-/** Discord's "Listening to" activity type. */
-const LISTENING = 2
 const CACHE_LIMIT = 100
 /** Every network step gives up after this long, so one blocked host cannot stall the status. */
 const STEP_TIMEOUT_MS = 8000
@@ -72,6 +126,8 @@ let shown: {
 	start: number
 	name: string
 	cover: string | null
+	/** Type, lines and time bar, so a settings change is sent again. */
+	look: string
 } | null = null
 let lastSentAt = 0
 let pending: { activity: Activity | null } | null = null
@@ -315,7 +371,8 @@ export function updatePresence(
 	// Background timers can be delayed, so a held-back change is also sent on the next update.
 	if (pending && Date.now() - lastSentAt >= MIN_GAP_MS) send(pending.activity)
 
-	const name = listeningApp(playback?.packageName, playback?.app)
+	const settings = getSettings()
+	const name = statusNameOf(playback, settings)
 	if (
 		!presenceReady() ||
 		!enabled ||
@@ -333,14 +390,19 @@ export function updatePresence(
 
 	// A song whose cover lookup failed completely is tried again after a while (not in a loop).
 	const failed = failedAt.get(playback.id)
-	if (failed && Date.now() - failed >= RETRY_MS) lookUpCover(playback)
-	if (!covers.has(playback.id)) {
+	if (settings.statusCover && failed && Date.now() - failed >= RETRY_MS)
+		lookUpCover(playback)
+	if (settings.statusCover && !covers.has(playback.id)) {
 		lookUpCover(playback)
 		// Give a new song a moment to get its cover, so it is not sent twice.
 		const startedAt = lookups.get(playback.id)
 		if (startedAt && Date.now() - startedAt < COVER_WAIT_MS) return
 	}
-	const cover = covers.get(playback.id) ?? null
+	const cover = settings.statusCover ? (covers.get(playback.id) ?? null) : null
+	const details = line(settings.statusDetails, playback, playback.title)
+	const state = line(settings.statusState, playback, playback.artist)
+	const type = ActivityTypes[settings.statusType]
+	const look = `${type}|${details}|${state}|${settings.statusTime}`
 
 	const start = Date.now() - position
 	if (
@@ -348,20 +410,25 @@ export function updatePresence(
 		shown.id === playback.id &&
 		shown.name === name &&
 		shown.cover === cover &&
+		shown.look === look &&
 		Math.abs(shown.start - start) < DRIFT_MS
 	)
 		return
-	shown = { id: playback.id, start, name, cover }
+	shown = { id: playback.id, start, name, cover, look }
 	send({
 		application_id: APPLICATION_ID,
 		name,
-		type: LISTENING,
-		details: playback.title,
-		state: playback.artist || undefined,
-		timestamps:
-			playback.duration > 0
-				? { start, end: start + playback.duration }
-				: { start },
+		type,
+		details,
+		state,
+		...(settings.statusTime
+			? {
+					timestamps:
+						playback.duration > 0
+							? { start, end: start + playback.duration }
+							: { start },
+				}
+			: {}),
 		...(cover
 			? {
 					// Discord shows the image text as the album line, so it is the album or nothing.

@@ -9,7 +9,7 @@ import {
 	press,
 } from './native'
 import { clearPresence, listeningApp, updatePresence } from './presence'
-import { getSettings } from './shared'
+import { getSettings, MaxApps, setSetting } from './shared'
 import {
 	getState as getSpotify,
 	refresh as refreshSpotify,
@@ -51,6 +51,10 @@ export interface Playback {
 	repeat: Repeat
 	canShuffle: boolean
 	canRepeat: boolean
+	/** Whether the app takes these commands; missing means yes. */
+	canPrevious?: boolean
+	canNext?: boolean
+	canSeek?: boolean
 	/** Name and package of the app that plays. */
 	app: string | null
 	packageName: string | null
@@ -72,6 +76,10 @@ export interface MusicState {
 }
 
 const SPOTIFY_PACKAGE = 'com.spotify.music'
+/** android.media.session.PlaybackState action bits. */
+const ACTION_PREVIOUS = 16
+const ACTION_NEXT = 32
+const ACTION_SEEK = 256
 const POLL_MS = 1000
 const BACKGROUND_POLL_MS = 5000
 const IDLE_HIDE_MS = 5 * 60 * 1000
@@ -221,7 +229,7 @@ function bridgeStatusOf(bridge: BridgeState | null, playing: boolean) {
 	if (!bridge)
 		return playing
 			? 'Playing. Install the Music Controls app to see the song.'
-			: 'Install the Music Controls app for YouTube Music and SoundCloud.'
+			: 'Install the Music Controls app for music apps other than Spotify.'
 	if (!bridge.access)
 		return 'The Music Controls app has no notification access.'
 	return bridge.active
@@ -241,12 +249,33 @@ async function artworkOf(bridge: BridgeState) {
 	return art.uri
 }
 
+/** Adds an app that plays to the list in the settings, the first time it is seen. */
+function rememberApp(bridge: BridgeState) {
+	const pkg = bridge.package
+	if (!pkg || pkg === SPOTIFY_PACKAGE || !/^[\w.]{1,200}$/.test(pkg)) return
+	const { apps } = getSettings()
+	if (apps[pkg] || Object.keys(apps).length >= MaxApps) return
+	setSetting('apps', {
+		...apps,
+		[pkg]: {
+			name: bridge.app || pkg,
+			player: true,
+			status: !!listeningApp(pkg, bridge.app),
+			label: '',
+		},
+	})
+}
+
 async function pollBridge() {
 	const bridge = await bridgeState()
 	const playing = await isPlaying()
 	let playback: Playback | null = null
+	if (bridge?.access && bridge.active) rememberApp(bridge)
+	// Apps switched off for the player in the settings are left out.
+	const hidden =
+		!!bridge?.package && getSettings().apps[bridge.package]?.player === false
 
-	if (bridge?.access && bridge.active) {
+	if (bridge?.access && bridge.active && !hidden) {
 		const now = Date.now()
 		const hold = optimistic && optimistic.until > now ? optimistic : null
 		const reported = {
@@ -279,11 +308,15 @@ async function pollBridge() {
 			repeat: hold?.repeat ?? reported.repeat,
 			canShuffle: modes && bridge.canShuffle,
 			canRepeat: modes && bridge.canRepeat,
+			// Android's PlaybackState actions. Some apps report none at all, then everything is offered.
+			canPrevious: !bridge.actions || (bridge.actions & ACTION_PREVIOUS) !== 0,
+			canNext: !bridge.actions || (bridge.actions & ACTION_NEXT) !== 0,
+			canSeek: !bridge.actions || (bridge.actions & ACTION_SEEK) !== 0,
 			app: bridge.app ?? null,
 			packageName: bridge.package ?? null,
 			source: 'bridge',
 		}
-	} else if (!bridge && playing) {
+	} else if (!bridge && playing && !hidden) {
 		// No Music Controls app: something plays, so offer media keys without song details.
 		playback = {
 			id: 'media-keys',
@@ -300,6 +333,7 @@ async function pollBridge() {
 			repeat: 'off',
 			canShuffle: false,
 			canRepeat: false,
+			canSeek: false,
 			app: null,
 			packageName: null,
 			source: 'keys',

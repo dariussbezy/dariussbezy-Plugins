@@ -1,10 +1,11 @@
 # Music Controls
 
-Control Spotify, YouTube Music and SoundCloud from a player above the YouBar. Spotify works on Android and iOS; YouTube Music and SoundCloud need the Music Controls app on Android.
+A music player above the YouBar for Spotify and, on Android, any music app.
 
 - **Spotify** (Android and iOS): uses the Spotify account linked in Discord > Connections. Search, queue, shuffle and repeat. No app needed.
-- **YouTube Music and SoundCloud** (Android only): install the Music Controls app (APK) from [Music-Controls](https://github.com/dariussbezy/Music-Controls) and give it notification access. The player then shows the song, artist and cover, and can seek. Shuffle and repeat work on YouTube Music; SoundCloud does not share them. The APK is not for iPhone.
-- **Listening status** (optional, Android): shows Listening to YouTube Music or SoundCloud on your profile with the song, artist, cover and time.
+- **Any other music app** (Android only): install the Music Controls app (APK) from [Music-Controls](https://github.com/dariussbezy/Music-Controls) and give it notification access. The player then shows the song, artist and cover from whatever plays (YouTube Music, SoundCloud, Deezer, modded clients...). Only the buttons the app supports are shown. The APK is not for iPhone.
+- **Listening status** (optional, Android): shows Listening to the app that plays on your profile with the song, artist, cover and time. Choose Listening to, Playing or Watching, change the name and both lines (with {title}, {artist}, {album} and {app}), and hide the cover or the time bar.
+- **Media apps** (Android): every app that played is listed in the settings. Hide one from the player, let it show in your status with its own name, or add an app by its package name. **Any media** lets every app that plays count, not only music apps.
 
 The player docks above the YouBar with compact and expanded modes, animated waves and swipe to hide.
 

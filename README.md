@@ -22,7 +22,7 @@ Install from the **latest** channel and enable **Allow updates**.
 | [Ghost Ping Logger](plugins/GPL/README.md) | Find mentions and replies that were deleted or edited away and get alerted. Requires Adv. Message Logger. |
 | [Jump to Ping](plugins/JTP/README.md) | Jump to unread mentions, replies and DMs from a button beside the notifications bell. |
 | [Message Actions](plugins/MA/README.md) | Reorder, hide or remove the buttons shown when you long-press a message. |
-| [Music Controls](plugins/MC/README.md) | Control Spotify, YouTube Music and SoundCloud from a player above the YouBar. YouTube Music and SoundCloud need the Android app. |
+| [Music Controls](plugins/MC/README.md) | A music player above the YouBar for Spotify and, on Android, any music app. |
 | [No Delete Confirmation](plugins/NDC/README.md) | Delete messages without the confirmation dialog. |
 | [No Onboarding Delay](plugins/NOD/README.md) | Skips the slow waits in server onboarding. |
 | [No Tap Mention](plugins/NTM/README.md) | Disable tapping a message author's name to insert a mention. |

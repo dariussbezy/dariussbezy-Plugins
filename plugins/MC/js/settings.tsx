@@ -4,6 +4,7 @@ import { Design } from '@valenced/discord/design'
 import { Linking, ScrollView } from 'react-native'
 import { StatsRow } from '../../../lib/stats-ui'
 import manifest from '../manifest.json'
+import { MediaApps, StatusOptions } from './apps'
 import { refresh, restorePlayer, useMusic } from './music'
 import { APP_URL, androidBridge } from './native'
 import { Player } from './player'
@@ -11,6 +12,7 @@ import { presenceReady } from './presence'
 import { openSearch } from './search'
 import { ButtonIds, setSetting, useSettings } from './shared'
 import { reconnect } from './spotify'
+import { blurStatus } from './transparent'
 import type { ComponentProps } from 'react'
 import type {
 	ButtonId,
@@ -53,7 +55,7 @@ const GUIDE: [string, string, string][] = [
 	[
 		'Which apps',
 		'MusicIcon',
-		'Spotify works on Android and iOS through the Spotify account linked in Discord > Connections. YouTube Music and SoundCloud work only on Android, with the Music Controls app (APK).',
+		'Spotify works on Android and iOS through the Spotify account linked in Discord > Connections. Every other music app (YouTube Music, SoundCloud, Deezer, modded clients...) works on Android with the Music Controls app (APK).',
 	],
 	[
 		'Playback controls',
@@ -63,7 +65,7 @@ const GUIDE: [string, string, string][] = [
 	[
 		'Shuffle and repeat',
 		'ArrowsLeftRightIcon',
-		'Shown for Spotify and YouTube Music. SoundCloud does not share them with other apps, so the buttons are hidden while it plays.',
+		'Only the buttons the playing app supports are shown: an app without shuffle, repeat, previous or next gets no button for it, and seeking is off where the app does not allow it. Search is shown while Spotify plays.',
 	],
 	[
 		'Search and queue',
@@ -73,7 +75,7 @@ const GUIDE: [string, string, string][] = [
 	[
 		'Listening status',
 		'MusicIcon',
-		'Android only, off by default. While YouTube Music or SoundCloud plays, your profile shows Listening to YouTube Music or SoundCloud with the song, the artist and the time. Modded builds such as ReVanced or RVX and YouTube Music clients like Metrolist or InnerTune count too. It updates every few seconds while Discord is in the background and clears when the music stops.',
+		'Android only, off by default. While a music app plays, your profile shows Listening to the app, with the song, the artist and the time. Music apps and their modded builds are recognised; any other app counts once you switch it on under Media apps, or with Any media. The first word, the name and both lines can be changed. It updates every few seconds while Discord is in the background and clears when the music stops.',
 	],
 	[
 		'Swipe the player',
@@ -155,7 +157,7 @@ export default function SettingsComponent() {
 							onPress={openSearch}
 						/>
 					</Design.TableRowGroup>
-					<Design.TableRowGroup title="YouTube Music and SoundCloud · Android only">
+					<Design.TableRowGroup title="Other music apps · Android only">
 						{androidBridge ? (
 							<>
 								<Row
@@ -168,7 +170,7 @@ export default function SettingsComponent() {
 								<Row
 									icon="DownloadIcon"
 									label="Download the Music Controls app"
-									subLabel="Only for Android users who listen on YouTube Music or SoundCloud. Not needed for Spotify, and not for iPhone. Opens the APK in your browser."
+									subLabel="Needed for every music app except Spotify. Not for iPhone. Opens the APK in your browser."
 									arrow
 									onPress={() => void Linking.openURL(APP_URL)}
 								/>
@@ -176,7 +178,7 @@ export default function SettingsComponent() {
 									<SwitchRow
 										icon="MusicIcon"
 										label="Listening status"
-										subLabel="Show Listening to YouTube Music or SoundCloud with the song and its time on your profile. Spotify shows its own."
+										subLabel="Show Listening to the app that plays, with the song and its time, on your profile. Spotify shows its own."
 										value={settings.listeningStatus}
 										onValueChange={value => {
 											setSetting('listeningStatus', value)
@@ -200,6 +202,10 @@ export default function SettingsComponent() {
 							onPress={() => void refresh()}
 						/>
 					</Design.TableRowGroup>
+					{androidBridge && <MediaApps />}
+					{androidBridge && presenceReady() && settings.listeningStatus && (
+						<StatusOptions />
+					)}
 					<Design.TableRowGroup title="Player">
 						<SwitchRow
 							icon="ChevronSmallDownIcon"
@@ -244,7 +250,11 @@ export default function SettingsComponent() {
 							<SwitchRow
 								icon="EyeDropperIcon"
 								label="Frosted glass"
-								subLabel="On: blurred, whitish glass. Off: clear glass that only tints the chat behind it."
+								subLabel={
+									blurStatus()
+										? 'On: blurred, whitish glass. Off: clear glass that only tints the chat behind it.'
+										: 'On: milky, whitish glass. Off: clear glass that only tints the chat behind it. Discord does not blur on this phone, so the frost is imitated.'
+								}
 								value={settings.frosted}
 								onValueChange={value => setSetting('frosted', value)}
 							/>

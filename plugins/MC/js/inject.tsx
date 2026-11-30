@@ -260,6 +260,7 @@ function DockCard({ bar }: { bar: ReactNode }) {
 	const skin = useTransparent()
 	const [layout, setLayout] = useState<BarLayout | null>(null)
 	const [containerHeight, setContainerHeight] = useState(0)
+	const [containerWidth, setContainerWidth] = useState(0)
 	const [content, setContent] = useState(GUESS)
 	const [mounted, setMounted] = useState(visible)
 	// Tell the Transparent YOUBAR plugin whether the card is on screen and at which level.
@@ -287,17 +288,19 @@ function DockCard({ bar }: { bar: ReactNode }) {
 		[bar, onBarLayout],
 	)
 
+	// Tablets show the YouBar in a side column, so the card never gets wider than the space it sits in.
+	const room = containerWidth > 0 ? containerWidth : screen
 	const frame =
 		layout && layout.width > 0 && containerHeight > 0
 			? {
 					left: layout.x,
-					width: layout.width,
+					width: Math.max(0, Math.min(layout.width, room - layout.x)),
 					bottom: Math.max(0, containerHeight - layout.y - layout.height),
 					barHeight: layout.height,
 				}
 			: {
 					left: look.margin,
-					width: Math.max(0, screen - look.margin * 2),
+					width: Math.max(0, room - look.margin * 2),
 					bottom: look.bottom,
 					barHeight: look.barHeight,
 				}
@@ -654,9 +657,12 @@ function DockCard({ bar }: { bar: ReactNode }) {
 				pointerEvents={covering ? 'none' : 'box-none'}
 				style={[StyleSheet.absoluteFill, { opacity: mounted ? barOpacity : 1 }]}
 				onLayout={event => {
-					const value = event.nativeEvent.layout.height
+					const { height: value, width } = event.nativeEvent.layout
 					setContainerHeight(previous =>
 						Math.abs(previous - value) < 0.5 ? previous : value,
+					)
+					setContainerWidth(previous =>
+						Math.abs(previous - width) < 0.5 ? previous : width,
 					)
 				}}
 			>

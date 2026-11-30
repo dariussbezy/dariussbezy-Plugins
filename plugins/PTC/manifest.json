@@ -1,11 +1,11 @@
 {
 	"format": 1,
-	"id": "dariuss.profile-theme-colors",
+	"id": "dariuss.profile-colors-picker",
 	"name": "Profile Colors Picker",
 	"description": "NITRO BOOST SUBSCRIBERS ONLY! Pick your profile's primary and secondary colors by hand, from ready-made pairs, from your banner, or with AI.",
 	"author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
 	"icon": "PaletteIcon",
-	"version": "1.6.0",
+	"version": "1.6.1",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
