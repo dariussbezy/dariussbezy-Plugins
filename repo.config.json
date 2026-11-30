@@ -33,7 +33,7 @@
       "latest": "2.1.0"
     },
     "dariuss.music-controls": {
-      "latest": "2.1.1"
+      "latest": "2.2.0"
     },
     "dariuss.performance-monitor": {
       "latest": "1.3.0"
@@ -53,8 +53,8 @@
     "dariuss.better-toasts": {
       "latest": "1.1.1"
     },
-    "dariuss.profile-theme-colors": {
-      "latest": "1.6.0"
+    "dariuss.profile-colors-picker": {
+      "latest": "1.6.1"
     }
   }
 }

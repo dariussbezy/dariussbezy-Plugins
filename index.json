@@ -870,10 +870,21 @@
             },
             "discord": {}
           }
+        },
+        "2.2.0": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/eff76bfac87106c7ab72a9b2cd568a20a6269ac8/pool/dariuss.music-controls@2.2.0.zip",
+          "sha256": "0311d1457f275ce40454ddfabcc2131bc16b388cd2cd9e8ae61c109cd41c56f3",
+          "size": 33578,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {}
+          }
         }
       },
       "name": "Music Controls",
-      "description": "Control Spotify, YouTube Music and SoundCloud from a player above the YouBar. Spotify works on Android and iOS; YouTube Music and SoundCloud need the Music Controls app on Android.",
+      "description": "A music player above the YouBar for Spotify and, on Android, any music app.",
       "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
       "icon": "MusicIcon",
       "contributors": [
@@ -881,7 +892,7 @@
         "zaveqo <879393496627306587>"
       ],
       "channels": {
-        "latest": "2.1.1"
+        "latest": "2.2.0"
       }
     },
     "dariuss.performance-monitor": {
@@ -1164,12 +1175,12 @@
         "latest": "1.1.1"
       }
     },
-    "dariuss.profile-theme-colors": {
+    "dariuss.profile-colors-picker": {
       "versions": {
-        "1.6.0": {
-          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/e2dd706649f75e33feba747b2f26028268cae5bd/pool/dariuss.profile-theme-colors@1.6.0.zip",
-          "sha256": "5b299a3ba7782203068924adc1daa3bd15eb7764331bc1c6dda8cc17f73d8f5e",
-          "size": 19886,
+        "1.6.1": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/eff76bfac87106c7ab72a9b2cd568a20a6269ac8/pool/dariuss.profile-colors-picker@1.6.1.zip",
+          "sha256": "e1e8dcb4f7c55e8a5fc74c7798b64bb719a15a616f0ba728d0338f3a5f3887b3",
+          "size": 19883,
           "dependencies": {
             "valenced.api": {
               "version": ">=1 <2"
@@ -1183,7 +1194,7 @@
       "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
       "icon": "PaletteIcon",
       "channels": {
-        "latest": "1.6.0"
+        "latest": "1.6.1"
       }
     }
   }
