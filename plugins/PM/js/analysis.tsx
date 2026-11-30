@@ -11,8 +11,10 @@ import {
 	flux,
 	formatMs,
 	frames,
+	hermesStats,
 	hookedFunctions,
 	hookKinds,
+	memory,
 	monitorCostMs,
 	overhead,
 	state,
@@ -33,11 +35,12 @@ const percent = (part: number, whole: number, digits = 0) =>
 
 const NAME = (id: string) => displayName(id)
 
-/** Where the stalled time went: plugin hooks, Discord's Flux, or something that is not measured. */
+/** Where the stalled time went: plugin code, Discord's Flux, freeing memory, or something not measured. */
 export function StallAnalysis() {
 	if (!breakdown.count) return null
 	const total = breakdown.ms
-	const mostlyOther = breakdown.otherMs / total >= 0.6
+	const gcMs = breakdown.gcMs ?? 0
+	const mostlyOther = (breakdown.otherMs + gcMs) / total >= 0.6
 	const leaders = [...culprits.entries()]
 		.filter(([, item]) => item.stalls > 0 || item.ms >= 20)
 		.sort((a, b) => b[1].stalls - a[1].stalls || b[1].ms - a[1].ms)
@@ -48,10 +51,12 @@ export function StallAnalysis() {
 				icon="MagnifyingGlassIcon"
 				label="Where the stalled time went"
 				subLabel={[
-					`${formatMs(total)} stalled in ${plural(breakdown.count, 'stall')}: plugin hooks ${percent(breakdown.hookMs, total)}, Discord's Flux handling ${percent(breakdown.fluxMs, total)}, not measured ${percent(breakdown.otherMs, total)}.`,
-					'Not measured means React rendering, timers, native events and garbage collection.',
+					`${formatMs(total)} stalled in ${plural(breakdown.count, 'stall')}: plugin code ${percent(breakdown.hookMs, total)}, Discord's Flux handling ${percent(breakdown.fluxMs, total)}, ${memory.available ? `freeing memory ${percent(gcMs, total)}, ` : ''}not measured ${percent(breakdown.otherMs, total)}.`,
+					memory.available
+						? "Not measured means React rendering, Discord's own timers and native events."
+						: "Not measured means React rendering, Discord's own timers, native events and freeing memory.",
 					mostlyOther
-						? 'Most of the stalled time is not in plugin hooks, so plugins are probably not the main cause.'
+						? 'Most of the stalled time is not in plugin code, so plugins are probably not the main cause.'
 						: '',
 					flux.calls
 						? ''
@@ -74,7 +79,7 @@ export function StallAnalysis() {
 					icon="ClockIcon"
 					label={`${clockTime(stall.at)} · stalled ${formatMs(stall.ms)}`}
 					subLabel={[
-						`Plugin hooks ${formatMs(stall.hookMs)}, Flux ${formatMs(stall.fluxMs)}, not measured ${formatMs(stall.otherMs)}.`,
+						`Plugin code ${formatMs(stall.hookMs)}, Flux ${formatMs(stall.fluxMs)}, ${stall.gcMs ? `freeing memory ${formatMs(stall.gcMs)}, ` : ''}not measured ${formatMs(stall.otherMs)}.`,
 						stall.top.length
 							? `Busiest: ${stall.top.map(item => `${NAME(item.id)} ${formatMs(item.ms)}`).join(', ')}.`
 							: 'No plugin hook ran.',
@@ -163,7 +168,38 @@ export function Measuring({ storage }: { storage?: AiStorage }) {
 						: 'Counting JS frames while this page is open. Only the JS side is visible: the UI thread and Reanimated cannot be seen by a plugin.'
 				}
 			/>
+			<MemoryRow elapsed={elapsed} />
 		</Design.TableRowGroup>
+	)
+}
+
+const megabytes = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(0)} MB`
+
+/**
+ * Discord's JS memory and the time spent freeing it. A heap that keeps growing over hours, or freeing
+ * memory taking a large share, points to plugins that keep too much data (big caches or logs).
+ */
+function MemoryRow({ elapsed }: { elapsed: number }) {
+	const stats = hermesStats()
+	const heap = stats?.js_heapSize
+	if (!memory.available && typeof heap !== 'number') return null
+	const parts = [
+		typeof heap === 'number'
+			? `JS memory in use: ${megabytes(stats?.js_allocatedBytes ?? heap)} of ${megabytes(heap)} reserved.`
+			: '',
+		memory.available
+			? `Freeing memory took ${formatMs(memory.gcMs)} in ${memory.gcCount} ${memory.gcCount === 1 ? 'pass' : 'passes'} (${percent(memory.gcMs, elapsed, 1)} of the measured time).`
+			: '',
+		memory.gcMs / elapsed >= 0.03
+			? 'That is high: plugins that keep large logs or caches (for example a message logger with a big cache) make it longer. Lowering their cache size helps.'
+			: '',
+	]
+	return (
+		<Row
+			icon="ServerIcon"
+			label="Memory"
+			subLabel={parts.filter(Boolean).join(' ')}
+		/>
 	)
 }
 
@@ -227,7 +263,7 @@ export function Runs({ storage }: { storage: AiStorage }) {
 								: 'CircleInformationIcon'
 						}
 						label={describeRun(run)}
-						subLabel={`${run.stalls.count} stalls (${formatMs(run.stalls.ms)}), plugin hooks ${run.hookPercent}% of the time. Tap to pick two runs to compare.`}
+						subLabel={`${run.stalls.count} stalls (${formatMs(run.stalls.ms)}), plugin code ${run.hookPercent}% of the time. Tap to pick two runs to compare.`}
 						onPress={() => toggle(run.id)}
 					/>
 				))}

@@ -1,27 +1,28 @@
-import { ActionSheetActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
-import { instead } from '@valenced/patcher'
-import { cloneElement, isValidElement, useSyncExternalStore } from 'react'
+import { onFluxEventDispatched } from '@valenced/discord/flux'
+import {
+	cloneElement,
+	createElement,
+	isValidElement,
+	useSyncExternalStore,
+} from 'react'
 import { startStatsFor, withStats } from '../../../lib/stats-ui'
 import manifest from '../manifest.json'
+import { ProbeKey, probeState } from './probe'
 import { arrange, iconsOf, sectionsOf } from './reorder'
 import SettingsComponent from './settings'
 import {
 	bindStorage,
 	DefaultSettings,
 	getSettings,
-	learn,
-	sessionIcons,
-	setSettings,
+	remember,
 	snapshot,
 	subscribe,
 } from './shared'
 import type { ReactElement, ReactNode } from 'react'
-import type { IconInfo } from './reorder'
 import type { Settings } from './shared'
 
 type Component = (props: unknown) => ReactNode
-type Namespace = { default?: unknown; [key: string]: unknown }
 type SheetProps = { children?: ReactNode }
 
 const SHEET_KEY = 'MessageLongPressActionSheet'
@@ -56,40 +57,11 @@ function mapSheet(
 		: cloneElement(node, { children })
 }
 
-let pending: { sections: string[][]; icons: Map<string, IconInfo> } | null =
-	null
-/** Remembers new action labels and their icons after the render, never during it. */
-function remember(sections: string[][], icons: Map<string, IconInfo>) {
-	if (!sections.some(section => section.length)) return
-	pending = { sections, icons }
-	setTimeout(() => {
-		if (!pending) return
-		const { order, icons: saved } = getSettings()
-		const next = learn(order, pending.sections)
-		let iconsChanged = false
-		const nextIcons = { ...saved }
-		for (const [label, { component, name, id }] of pending.icons) {
-			if (component) sessionIcons.set(label, component)
-			const known = saved[label]
-			if ((name || id != null) && (known?.name !== name || known?.id !== id)) {
-				nextIcons[label] = { name, id }
-				iconsChanged = true
-			}
-		}
-		pending = null
-		if (next?.length || iconsChanged)
-			setSettings({
-				...(next?.length ? { order: next } : {}),
-				...(iconsChanged ? { icons: nextIcons } : {}),
-			})
-	}, 0)
-}
-
 export default plugin<{ jsonStorage: Settings }>({
 	jsonStorage: { load: true, default: DefaultSettings },
 	SettingsComponent: withStats(manifest, SettingsComponent),
 	start({ cleanup, jsonStorage, logger }) {
-		cleanup(startStatsFor(manifest, jsonStorage))
+		cleanup(startStatsFor(manifest, jsonStorage, logger))
 		bindStorage(jsonStorage)
 		const wrappers = new WeakMap<Component, Component>()
 
@@ -130,22 +102,37 @@ export default plugin<{ jsonStorage: Settings }>({
 			return wrapped
 		}
 
+		probeState.live = true
 		cleanup(
-			() => bindStorage(undefined),
-			// `instead` runs after every `before` hook, so the rows other plugins add are already in the sheet.
-			instead(ActionSheetActionCreators, 'openLazy', (args, openLazy) => {
-				const [promise, key] = args as unknown[]
-				if (
-					key === SHEET_KEY &&
-					typeof (promise as Promise<unknown> | undefined)?.then === 'function'
-				)
-					(args as unknown[])[0] = (promise as Promise<Namespace>).then(
-						module =>
-							typeof module?.default === 'function'
-								? { ...module, default: wrap(module.default as Component) }
-								: module,
-					)
-				return Reflect.apply(openLazy, ActionSheetActionCreators, args)
+			() => {
+				probeState.live = false
+				bindStorage(undefined)
+			},
+			// openLazy dispatches the finished sheet, after every plugin wrapped it, so changing it here
+			// keeps Message Actions outermost and it sees (and can move) the rows of every plugin.
+			onFluxEventDispatched('SHOW_ACTION_SHEET' as never, payload => {
+				const event = payload as unknown as { key?: unknown; content?: unknown }
+				if (event.key !== SHEET_KEY || !isValidElement(event.content))
+					return payload
+				const content = event.content as ReactElement<Record<string, unknown>>
+				// A scan from the settings: hand over the sheet and block the dispatch, so nothing opens.
+				const probe = content.props[ProbeKey]
+				if (typeof probe === 'function') {
+					try {
+						probe(content.type, content.props)
+					} catch (error) {
+						logger.error('Message Actions scan failed:', error)
+					}
+					return undefined
+				}
+				if (typeof content.type !== 'function') return payload
+				return {
+					...payload,
+					content: createElement(wrap(content.type as Component), {
+						...content.props,
+						key: content.key ?? undefined,
+					}),
+				}
 			}),
 		)
 	},

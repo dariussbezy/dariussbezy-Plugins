@@ -49,12 +49,47 @@ type AppStores = {
 			channelId: string,
 			id: string,
 		): (RawMessage & { state?: string; flags?: number }) | undefined
-		getMessages(channelId: string): { length?: number } | undefined
+		getMessages(channelId: string): ChannelMessages | undefined
 	}
 	SelectedChannelStore: { getChannelId(): string | undefined }
 }
 
+type ChannelMessages = {
+	length?: number
+	ready?: boolean
+	cached?: boolean
+	loadingMore?: boolean
+	hasMoreBefore?: boolean
+	hasMoreAfter?: boolean
+	toArray?(): RawMessage[]
+}
+
 const stores = () => Stores as unknown as Partial<AppStores>
+
+/**
+ * The messages Discord holds for a channel, as a page like LOAD_MESSAGES_SUCCESS: one unbroken run.
+ * `fromServer` is false while they only come from the phone's cache.
+ */
+export function heldPage(channelId: string) {
+	try {
+		const bucket = stores().MessageStore?.getMessages(channelId)
+		if (!bucket?.ready || bucket.loadingMore || !bucket.length) return
+		const messages = bucket.toArray?.()
+		if (!Array.isArray(messages) || !messages.length) return
+		return {
+			fromServer: bucket.cached === false,
+			event: {
+				type: 'LOAD_MESSAGES_SUCCESS',
+				channelId,
+				messages,
+				hasMoreBefore: bucket.hasMoreBefore,
+				hasMoreAfter: bucket.hasMoreAfter,
+			},
+		}
+	} catch {
+		return undefined
+	}
+}
 
 export const getChannel = (id: string) => stores().ChannelStore?.getChannel(id)
 export const getMessage = (channelId: string, id: string) =>
@@ -141,7 +176,12 @@ type LoadedMessages = {
 }
 
 const JUMP_STEP = 400
-const JUMP_TRIES = 14
+/** About 20 seconds of checking: long enough for a slow load of old messages. */
+const JUMP_TRIES = 50
+/** Discord's jump is asked again at most this many times. */
+const JUMP_MAX = 8
+/** How long the message must stay the jump target before the check stops. */
+const JUMP_STABLE_MS = 2000
 let jumpTimer: ReturnType<typeof setTimeout> | undefined
 
 /** Discord's own message route (notifications, message links): right server for threads too. */
@@ -208,6 +248,8 @@ export function jumpToMessage(channelId: string, messageId: string) {
 	if (!messageActions()) return true
 	clearTimeout(jumpTimer)
 	let tries = 0
+	let jumps = 0
+	let landedSince = 0
 	let lastJump = Date.now()
 	const next = () => {
 		jumpTimer = setTimeout(() => {
@@ -218,12 +260,21 @@ export function jumpToMessage(channelId: string, messageId: string) {
 					| undefined
 			)?.getChannelId()
 			if (selected === channelId) {
-				const settled = lastJump > 0 && Date.now() - lastJump >= JUMP_STEP * 2
-				if (isLanded(channelId, messageId) && lastJump > 0) {
-					if (settled) return
-				} else if (lastJump === 0 || settled) {
-					jump()
-					lastJump = Date.now()
+				if (isLanded(channelId, messageId)) {
+					// Stop only once it stays put: a late load of the latest messages can still move it.
+					landedSince ||= Date.now()
+					if (Date.now() - landedSince >= JUMP_STABLE_MS) return
+				} else {
+					landedSince = 0
+					// Older messages take longer to fetch, so each new try waits a little more.
+					if (
+						jumps < JUMP_MAX &&
+						Date.now() - lastJump >= JUMP_STEP * (3 + jumps)
+					) {
+						jump()
+						lastJump = Date.now()
+						jumps++
+					}
 				}
 			}
 			if (tries < JUMP_TRIES) next()

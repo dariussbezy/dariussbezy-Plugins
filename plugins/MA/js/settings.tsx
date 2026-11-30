@@ -3,14 +3,17 @@ import { FormSwitch } from '@valenced/components'
 import Page from '@valenced/components/Page'
 import TableRowAssetIcon from '@valenced/components/TableRowAssetIcon'
 import { Design } from '@valenced/discord/design'
-import { useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { ScrollView } from 'react-native'
 import { StatsRow } from '../../../lib/stats-ui'
 import manifest from '../manifest.json'
+import { canProbe, findSamples, probeState, Scanner } from './probe'
+import { iconsOf, sectionsOf } from './reorder'
 import {
 	getSettings,
 	isSection,
 	newSection,
+	remember,
 	sessionIcons,
 	setSettings,
 	snapshot,
@@ -21,7 +24,7 @@ import type { ComponentProps } from 'react'
 const GUIDE: [string, string][] = [
 	[
 		'Add the buttons',
-		'Long-press a message once: its buttons appear here. Your own messages, pinned messages and messages with files show extra buttons, so open those too.',
+		'Opening this page reads the menu of each kind of message (yours and others’, in DMs and servers, voice, images, videos, files, links, polls, stickers, replies, bots, and logged messages), including every button other plugins add, without opening any menu. Buttons that only appear in rare cases are added the first time you long-press such a message.',
 	],
 	[
 		'Arrange them',
@@ -33,8 +36,39 @@ const GUIDE: [string, string][] = [
 	],
 ]
 
+/** Scanned once per Discord session; "Scan again" repeats it. */
+let scannedThisSession = false
+
 export default function SettingsComponent() {
 	useSyncExternalStore(subscribe, snapshot, snapshot)
+	const [samples, setSamples] = useState<ReturnType<typeof findSamples> | null>(
+		null,
+	)
+	const [result, setResult] = useState<string | null>(null)
+	const scan = () => {
+		if (!probeState.live) {
+			setResult('Enable Message Actions first, then scan again.')
+			return
+		}
+		if (!canProbe()) {
+			setResult(
+				'Discord’s message menu could not be found. Long-press any message once, then tap Scan again.',
+			)
+			return
+		}
+		const found = findSamples()
+		if (!found.length) {
+			setResult('No loaded messages yet: open a chat, then scan again.')
+			return
+		}
+		scannedThisSession = true
+		setResult(null)
+		setSamples(found)
+	}
+	// biome-ignore lint/correctness/useExhaustiveDependencies: only when the page opens
+	useEffect(() => {
+		if (!scannedThisSession) scan()
+	}, [])
 	const { order, hidden, removed, hideReactions, icons } = getSettings()
 	const list = order.filter(label => !removed.includes(label))
 	const iconFor = (label: string) => {
@@ -86,6 +120,38 @@ export default function SettingsComponent() {
 		<ScrollView keyboardShouldPersistTaps="handled">
 			<Page>
 				<Design.Stack spacing={24}>
+					{samples && (
+						<Scanner
+							samples={samples}
+							onSheet={sheet =>
+								remember(
+									sectionsOf(sheet.props.children),
+									iconsOf(sheet.props.children),
+								)
+							}
+							onDone={scanned => {
+								const missed = samples
+									.map(sample => sample.label)
+									.filter(label => !scanned.includes(label))
+								setResult(
+									`Read ${scanned.length} of ${samples.length} kinds of message.${missed.length ? ` Could not read: ${missed.join(', ')}.` : ''} New buttons also appear here when you long-press a message.`,
+								)
+								setSamples(null)
+							}}
+						/>
+					)}
+					<Design.TableRowGroup title="Find buttons">
+						<Design.TableRow
+							icon={<TableRowAssetIcon name="MagnifyingGlassIcon" />}
+							label={samples ? 'Reading buttons…' : 'Scan again'}
+							subLabel={
+								result ??
+								'Reads the buttons of loaded messages, also the ones other plugins add, without opening a menu.'
+							}
+							disabled={!!samples}
+							onPress={scan}
+						/>
+					</Design.TableRowGroup>
 					<Design.TableRowGroup title="Message buttons">
 						{list.length ? (
 							list.map((label, index) => {

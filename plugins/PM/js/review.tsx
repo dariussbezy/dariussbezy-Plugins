@@ -165,13 +165,8 @@ function adviceRows(
 					key={`${title}|${item.id}`}
 					icon={icon}
 					label={item.name}
-					subLabel={`${item.reason}${item.report && hint ? `\n\n${hint}` : ''}`}
-					onPress={() =>
-						copy(
-							item.report ?? `${item.name} (${item.id}): ${item.reason}`,
-							item.report ? 'Report copied' : 'Copied',
-						)
-					}
+					subLabel={hint ? `${item.reason} ${hint}` : item.reason}
+					onPress={() => copy(`${item.name}: ${item.reason}`, 'Copied')}
 				/>
 			))}
 		</Design.TableRowGroup>
@@ -364,12 +359,7 @@ export default function ReviewScreen({
 						review.disable,
 						undefined,
 					)}
-					{adviceRows(
-						'Report to the developer',
-						'FlagIcon',
-						review.report,
-						'Tap to copy the report text.',
-					)}
+					{adviceRows('Worth watching', 'EyeIcon', review.report, undefined)}
 					{adviceRows('Looks fine', 'CircleCheckIcon', review.fine, undefined)}
 					{review.notes.length > 0 && (
 						<Design.TableRowGroup title="Notes">

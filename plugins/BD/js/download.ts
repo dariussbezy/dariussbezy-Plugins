@@ -33,6 +33,21 @@ export interface Message {
 	id?: string
 	attachments?: Attachment[]
 	embeds?: Embed[]
+	/** Forwarded messages carry the original message here (`message_snapshots` in raw API data). */
+	messageSnapshots?: { message?: Message }[]
+	message_snapshots?: { message?: Message }[]
+}
+
+/** The message itself, then the originals it forwards. */
+function partsOf(message: Message | undefined): Message[] {
+	if (!message) return []
+	const snapshots = message.messageSnapshots ?? message.message_snapshots
+	const forwarded = Array.isArray(snapshots)
+		? snapshots
+				.map(snapshot => snapshot?.message ?? (snapshot as Message | undefined))
+				.filter((part): part is Message => !!part && typeof part === 'object')
+		: []
+	return [message, ...forwarded]
 }
 
 /** Discord's media manager, the module behind the native "Save" action of a single attachment. */
@@ -177,17 +192,19 @@ function embedMedia(embed: Embed): Attachment[] {
 
 export function downloadable(message: Message | undefined): Attachment[] {
 	const seen = new Set<string>()
-	return [
-		...(message?.attachments ?? []).filter(attachment =>
-			isUrl(attachment.url ?? attachment.proxy_url),
-		),
-		...(message?.embeds ?? []).flatMap(embedMedia),
-	].filter(item => {
-		const key = keyOf(urlOf(item))
-		if (seen.has(key)) return false
-		seen.add(key)
-		return true
-	})
+	return partsOf(message)
+		.flatMap(part => [
+			...(Array.isArray(part.attachments) ? part.attachments : []).filter(
+				attachment => isUrl(attachment?.url ?? attachment?.proxy_url),
+			),
+			...(Array.isArray(part.embeds) ? part.embeds : []).flatMap(embedMedia),
+		])
+		.filter(item => {
+			const key = keyOf(urlOf(item))
+			if (seen.has(key)) return false
+			seen.add(key)
+			return true
+		})
 }
 
 let toastCount = 0

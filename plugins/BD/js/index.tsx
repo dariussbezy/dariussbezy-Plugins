@@ -52,7 +52,7 @@ function addGroup(tree: ReactNode, group: ReactElement): ReactNode {
 
 export default plugin({
 	start({ cleanup, logger }) {
-		cleanup(startStatsFor(manifest))
+		cleanup(startStatsFor(manifest, undefined, logger))
 		let manager: MediaManager | undefined
 		let native: MediaManager | undefined
 		// The native media manager saves any file type; a JS module exposing it is only a fallback.

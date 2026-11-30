@@ -26,7 +26,7 @@ export interface SavedRun {
 	/** Hook time as a share of the measured time, in percent. */
 	hookPercent: number
 	/** How stalled time splits, in percent: plugin hooks, Discord's Flux, the rest. */
-	split: { hooks: number; flux: number; other: number }
+	split: { hooks: number; flux: number; gc?: number; other: number }
 	framesLate?: { dropped: number; total: number }
 	top: { id: string; name: string; percent: number }[]
 }
@@ -86,8 +86,6 @@ export interface Advice {
 	name: string
 	/** Why it is listed. */
 	reason: string
-	/** For plugins to report: the text to send to the developer. */
-	report?: string
 }
 
 export interface Review {
@@ -151,6 +149,7 @@ export function buildPayload() {
 					splitPercentOfStalledTime: {
 						pluginHooks: percentOf(split.hookMs),
 						discordFluxHandling: percentOf(split.fluxMs),
+						garbageCollection: percentOf(split.gcMs ?? 0),
 						notMeasured: percentOf(split.otherMs),
 					},
 					pluginsThatLedStalls: [...recording.culprits.entries()]
@@ -223,21 +222,22 @@ export function buildPayload() {
 	}
 }
 
-const SYSTEM = `You analyse performance measurements of plugins in a mobile Discord client mod (Valenced, React Native). Each plugin runs hooks (patches, JSX hooks, Flux handlers, module callbacks) on the single JavaScript thread. "hookMs" is the plugin's own time in those hooks; a call over slowCallThresholdMs drops a frame. The numbers come from one recording and only cover JS thread time, not rendering or network.
+const SYSTEM = `You analyse performance measurements of plugins in a mobile Discord client mod (Valenced, React Native). Each plugin runs hooks (patches, JSX hooks, Flux handlers, module callbacks) and timers it started itself (labels starting with "timer") on the single JavaScript thread. "hookMs" is the plugin's own time in those; a call over slowCallThresholdMs drops a frame. The numbers come from one recording and only cover JS thread time, not rendering or network.
 
-"stallAnalysis" splits the time the JS thread was stalled (over 100 ms) into plugin hooks, Discord's own Flux handling and "notMeasured" (React rendering, timers, native events, garbage collection: not visible here); "pluginsThatLedStalls" names plugins whose hooks took at least a quarter of a stall. If most of the stalled time is "notMeasured", plugins are probably not the main cause. "hookedFunctionsAllPlugins" shows functions hooked by several plugins at once, where their costs pile up. "monitor.estimatedOwnCostMs" is the measuring tool's own cost; subtract it from any suspicion. Totals may be estimates when timedCallsShare is below 1.
+"stallAnalysis" splits the time the JS thread was stalled (over 100 ms) into plugin code, Discord's own Flux handling, "garbageCollection" (the engine freeing memory; many plugins keeping a lot of data make it longer, but it cannot be pinned on one plugin) and "notMeasured" (React rendering, Discord's own timers, native events: not visible here); "pluginsThatLedStalls" names plugins whose hooks took at least a quarter of a stall. If most of the stalled time is "notMeasured", plugins are probably not the main cause. "hookedFunctionsAllPlugins" shows functions hooked by several plugins at once, where their costs pile up. "monitor.estimatedOwnCostMs" is the measuring tool's own cost; subtract it from any suspicion. Totals may be estimates when timedCallsShare is below 1.
 
 Judge only from the data given. Rules:
 - A plugin using under 0.3% of the recorded time with no slow calls is fine; do not invent problems.
 - Recommend "disable" only for plugins whose cost is high (roughly over 2% of the time, or many slow calls) and mention that disabling is a trade-off against its features.
-- Put a plugin in "report" when a developer could realistically optimise it: slow calls, a hook with a very high call count or time, or work that runs on every render or Flux event. Write "reportText" as a complete message in English addressed to the plugin developer: what was measured, for how long, the exact numbers and hook names, why it matters, and a concrete suggestion (debounce, cache, move work out of the hook, narrow the filter). It must be ready to paste into an issue.
+- Put a plugin in "report" ("worth watching") when it is not heavy enough to disable but stands out: slow calls, or a hook that runs very often. In "reason", say in one or two plain sentences when the user may notice it (for example while typing, scrolling or opening chats) and what they can do: turn it off while doing that, or turn off one of its features if a hook name points to one.
+- Everything is written for the person using the app, in simple words: what to turn off and why. Never address plugin developers, never write messages, bug reports or code advice (no "debounce", "cache", "hook" fixes).
 - A plugin may be in both "disable" and "report".
 - Everything else worth a mention goes in "fine" with a short note; keep it to the most relevant plugins.
 - Use the exact plugin ids and names from the data. Never invent plugins.
 - Be concrete and brief. No filler.
 
 Answer with ONLY one JSON object, no markdown, in this shape:
-{"summary": string, "verdict": "good"|"fair"|"poor", "disable": [{"id": string, "name": string, "reason": string}], "report": [{"id": string, "name": string, "reason": string, "reportText": string}], "fine": [{"id": string, "name": string, "reason": string}], "notes": [string]}`
+{"summary": string, "verdict": "good"|"fair"|"poor", "disable": [{"id": string, "name": string, "reason": string}], "report": [{"id": string, "name": string, "reason": string}], "fine": [{"id": string, "name": string, "reason": string}], "notes": [string]}`
 
 function readError(status: number, body: string): string {
 	let detail = ''
@@ -318,7 +318,7 @@ export async function listModels(key: string): Promise<string[]> {
 const str = (value: unknown, max = 4000) =>
 	typeof value === 'string' ? value.trim().slice(0, max) : ''
 
-function readAdvice(value: unknown, known: Set<string>, withReport: boolean) {
+function readAdvice(value: unknown, known: Set<string>) {
 	if (!Array.isArray(value)) return []
 	const list: Advice[] = []
 	for (const item of value) {
@@ -332,7 +332,6 @@ function readAdvice(value: unknown, known: Set<string>, withReport: boolean) {
 			name: names.get(id) ?? (str(record.name, 100) || displayName(id)),
 			reason: str(record.reason, 1200),
 		}
-		if (withReport) advice.report = str(record.reportText, 4000) || undefined
 		list.push(advice)
 	}
 	return list
@@ -360,9 +359,9 @@ function parseReview(text: string, model: string): Review {
 	return {
 		summary: str(data.summary, 1500),
 		verdict: verdict === 'good' || verdict === 'poor' ? verdict : 'fair',
-		disable: readAdvice(data.disable, known, false),
-		report: readAdvice(data.report, known, true),
-		fine: readAdvice(data.fine, known, false),
+		disable: readAdvice(data.disable, known),
+		report: readAdvice(data.report, known),
+		fine: readAdvice(data.fine, known),
 		notes: Array.isArray(data.notes)
 			? data.notes
 					.map(note => str(note, 400))
@@ -414,16 +413,13 @@ export function reviewText(review: Review): string {
 		`Verdict: ${review.verdict}`,
 		review.summary,
 	]
-	const section = (title: string, list: Advice[], withReport = false) => {
+	const section = (title: string, list: Advice[]) => {
 		if (!list.length) return
 		lines.push('', title)
-		for (const item of list) {
-			lines.push(`- ${item.name} (${item.id}): ${item.reason}`)
-			if (withReport && item.report) lines.push('', item.report, '')
-		}
+		for (const item of list) lines.push(`- ${item.name}: ${item.reason}`)
 	}
 	section('Consider disabling', review.disable)
-	section('Report to the developer', review.report, true)
+	section('Worth watching', review.report)
 	section('Looks fine', review.fine)
 	if (review.notes.length)
 		lines.push('', 'Notes', ...review.notes.map(n => `- ${n}`))

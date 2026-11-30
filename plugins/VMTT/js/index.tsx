@@ -19,8 +19,8 @@ interface TranscriptBridge {
 
 export default plugin<{ jsonStorage: Settings }>({
 	jsonStorage: { load: true, default: DefaultSettings },
-	async start({ cleanup, jsonStorage, plugin: instance }) {
-		cleanup(startStatsFor(manifest, jsonStorage))
+	async start({ logger, cleanup, jsonStorage, plugin: instance }) {
+		cleanup(startStatsFor(manifest, jsonStorage, logger))
 		await jsonStorage.get()
 		const history = getJsonStorage<History>(
 			`${pluginStorageDirFor(manifest.id)}/transcripts.json`,

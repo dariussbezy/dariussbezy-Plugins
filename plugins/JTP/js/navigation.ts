@@ -56,7 +56,12 @@ const messageStore = () =>
 		| undefined
 
 const JUMP_STEP = 400
-const JUMP_TRIES = 14
+/** About 20 seconds of checking: long enough for a slow load of old messages. */
+const JUMP_TRIES = 50
+/** Discord's jump is asked again at most this many times. */
+const JUMP_MAX = 8
+/** How long the message must stay the jump target before the check stops. */
+const JUMP_STABLE_MS = 2000
 
 /** Discord's own message route (notifications, message links): right server for threads too. */
 interface Routing {
@@ -100,6 +105,8 @@ function landed(channelId: string, messageId: string) {
  */
 function jumpWhenReady(channelId: string, messageId: string) {
 	let tries = 0
+	let jumps = 0
+	let landedSince = 0
 	// The route already asked for the message: wait before jumping again.
 	let lastJump = Date.now()
 	const next = () => {
@@ -107,12 +114,19 @@ function jumpWhenReady(channelId: string, messageId: string) {
 			timers.delete(timer)
 			tries++
 			if (selectedChannelStore()?.getChannelId() === channelId) {
-				const settled = lastJump > 0 && Date.now() - lastJump >= JUMP_STEP * 2
-				if (landed(channelId, messageId) && lastJump > 0) {
-					if (settled) return
-				} else if (lastJump === 0 || settled) {
-					discordJump(channelId, messageId)
-					lastJump = Date.now()
+				if (landed(channelId, messageId)) {
+					// Stop only once it stays put: a late load of the latest messages can still move it.
+					landedSince ||= Date.now()
+					if (Date.now() - landedSince >= JUMP_STABLE_MS) return
+				} else {
+					landedSince = 0
+					// Older messages take longer to fetch, so each new try waits a little more.
+					const wait = JUMP_STEP * (3 + jumps)
+					if (jumps < JUMP_MAX && Date.now() - lastJump >= wait) {
+						discordJump(channelId, messageId)
+						lastJump = Date.now()
+						jumps++
+					}
 				}
 			}
 			if (tries < JUMP_TRIES) next()

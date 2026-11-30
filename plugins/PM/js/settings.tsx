@@ -7,6 +7,7 @@ import { ScrollView } from 'react-native'
 import { StatsRow } from '../../../lib/stats-ui'
 import manifest from '../manifest.json'
 import { HookedFunctions, Measuring, Runs, StallAnalysis } from './analysis'
+import { BatteryUse } from './battery-view'
 import {
 	activeSites,
 	attribution,
@@ -59,7 +60,7 @@ const GUIDE: [string, string, string][] = [
 	[
 		'Stall analysis',
 		'MagnifyingGlassIcon',
-		"When the JS thread is busy for over 100 ms, the time is split into plugin hooks, Discord's own Flux handling and the rest (React rendering, timers, native events, garbage collection), and the plugins whose hooks took most of it are named. The split is an estimate.",
+		"When the JS thread is busy for over 100 ms, the time is split into plugin code (hooks and the timers plugins start), Discord's own Flux handling, freeing memory (garbage collection) and the rest (React rendering, Discord's own timers, native events), and the plugins that took most of it are named. The split is an estimate.",
 	],
 	[
 		'Comparing runs',
@@ -104,7 +105,7 @@ function report(list: Stats[]) {
 		const total = breakdown.ms
 		const share = (value: number) => `${((value / total) * 100).toFixed(0)}%`
 		lines.push(
-			`Stalled time: plugin hooks ${share(breakdown.hookMs)}, Discord Flux handling ${share(breakdown.fluxMs)}, not measured ${share(breakdown.otherMs)} (React, timers, native events, GC)`,
+			`Stalled time: plugin code ${share(breakdown.hookMs)}, Discord Flux handling ${share(breakdown.fluxMs)}, freeing memory ${share(breakdown.gcMs ?? 0)}, not measured ${share(breakdown.otherMs)} (React, Discord's timers, native events)`,
 		)
 		const leaders = [...culprits.entries()]
 			.filter(([, item]) => item.stalls > 0)
@@ -347,6 +348,7 @@ function SettingsPage({ storage }: { storage?: AiStorage }) {
 							}}
 						/>
 					</Design.TableRowGroup>
+					<BatteryUse />
 					<StallAnalysis />
 					<Measuring storage={storage} />
 					<Design.TableRadioGroup

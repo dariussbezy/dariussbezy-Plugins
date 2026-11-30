@@ -45,7 +45,9 @@ export interface Stall {
 	hookMs: number
 	/** Time Discord itself spent dispatching Flux events, without plugin hooks. */
 	fluxMs: number
-	/** Time not accounted for: React rendering, timers, native events, garbage collection. */
+	/** Time Hermes spent collecting garbage (freeing memory), when it reports it. */
+	gcMs: number
+	/** Time not accounted for: React rendering, Discord's timers, native events. */
 	otherMs: number
 	/** The plugins that spent the most time in hooks, busiest first. */
 	top: { id: string; ms: number }[]
@@ -128,6 +130,8 @@ interface Shared {
 	}
 	/** The monitor's own cost, measured once. */
 	overhead: { perCallMs: number; tickMs: number }
+	/** Garbage collection since the last reset, from Hermes' own counters. */
+	memory: { gcMs: number; gcCount: number; available: boolean }
 	state: {
 		since: number
 		/** Time the app spent suspended in the background, left out of the measured time. */
@@ -149,7 +153,7 @@ const shared: Shared = (holder[KEY] ??= {
 	names: new Map(),
 	attribution: { stack: 0, context: 0, unknown: 0 },
 	thread: { stalls: [], last: undefined, stalledMs: 0, stallCount: 0 },
-	breakdown: { count: 0, ms: 0, hookMs: 0, fluxMs: 0, otherMs: 0 },
+	breakdown: { count: 0, ms: 0, hookMs: 0, fluxMs: 0, gcMs: 0, otherMs: 0 },
 	culprits: new Map(),
 	flux: { totalMs: 0, hookMs: 0, calls: 0, depth: 0, start: 0 },
 	frames: {
@@ -161,6 +165,7 @@ const shared: Shared = (holder[KEY] ??= {
 		running: false,
 	},
 	overhead: { perCallMs: 0, tickMs: 0 },
+	memory: { gcMs: 0, gcCount: 0, available: false },
 	state: {
 		since: Date.now(),
 		pausedMs: 0,
@@ -172,7 +177,16 @@ const shared: Shared = (holder[KEY] ??= {
 	timer: undefined,
 })
 // A restart from an older version of this script finds the object without the newer parts.
-shared.breakdown ??= { count: 0, ms: 0, hookMs: 0, fluxMs: 0, otherMs: 0 }
+shared.breakdown ??= {
+	count: 0,
+	ms: 0,
+	hookMs: 0,
+	fluxMs: 0,
+	gcMs: 0,
+	otherMs: 0,
+}
+shared.breakdown.gcMs ??= 0
+shared.memory ??= { gcMs: 0, gcCount: 0, available: false }
 shared.culprits ??= new Map()
 shared.flux ??= { totalMs: 0, hookMs: 0, calls: 0, depth: 0, start: 0 }
 shared.frames ??= {
@@ -200,6 +214,7 @@ export const {
 	flux,
 	frames,
 	overhead,
+	memory,
 } = shared
 
 /** The plugin whose code runs right now, while it starts or inside one of its hooks. */
@@ -258,6 +273,15 @@ function owner(): string {
 	}
 	attribution.unknown++
 	return UNKNOWN
+}
+
+/** The plugin script in the call stack, if any; unlike owner() it does not count attributions. */
+function stackOwner(): string | undefined {
+	const stack = new Error().stack ?? ''
+	SOURCE.lastIndex = 0
+	for (let match = SOURCE.exec(stack); match; match = SOURCE.exec(stack))
+		if (match[1] && match[1] !== SELF) return match[1]
+	return undefined
 }
 
 /**
@@ -538,12 +562,44 @@ function trackLifecycles(plugin: InternalPlugin): (() => void) | undefined {
 /** A check this late means the app was suspended in the background, not that the thread was busy. */
 const SUSPENDED_MS = 5000
 
+type HermesStats = {
+	js_numGCs?: number
+	js_gcTime?: number
+	js_gcCPUTime?: number
+	js_heapSize?: number
+	js_allocatedBytes?: number
+}
+
+/** Hermes' own counters: garbage collections and the heap. Undefined on engines without them. */
+export function hermesStats(): HermesStats | undefined {
+	try {
+		const internal = (
+			globalThis as {
+				HermesInternal?: { getInstrumentedStats?(): HermesStats }
+			}
+		).HermesInternal
+		return internal?.getInstrumentedStats?.()
+	} catch {
+		return undefined
+	}
+}
+
+/** Total garbage collection time so far, in ms (Hermes reports seconds). */
+function gcTotal(stats = hermesStats()) {
+	const seconds = stats?.js_gcTime ?? stats?.js_gcCPUTime
+	return typeof seconds === 'number' && Number.isFinite(seconds)
+		? { ms: seconds * 1000, count: Number(stats?.js_numGCs ?? 0) }
+		: undefined
+}
+
 /** Counters as they were at the previous check, so a stall can be split by what ran since. */
 const previous = {
 	plugins: new Map<string, number>(),
 	sites: new Map<Site, number>(),
 	fluxMs: 0,
 	fluxHookMs: 0,
+	gcMs: -1,
+	gcCount: 0,
 }
 
 function snapshot() {
@@ -559,12 +615,29 @@ function snapshot() {
 	slowestMs = 0
 }
 
+/** Garbage collection time since the previous check; also adds it to the totals. */
+function gcSinceCheck() {
+	const now = gcTotal()
+	if (!now) return 0
+	memory.available = true
+	const known = previous.gcMs >= 0
+	const ms = known ? Math.max(0, now.ms - previous.gcMs) : 0
+	const count = known ? Math.max(0, now.count - previous.gcCount) : 0
+	previous.gcMs = now.ms
+	previous.gcCount = now.count
+	if (state.active) {
+		memory.gcMs += ms
+		memory.gcCount += count
+	}
+	return ms
+}
+
 /**
  * Splits a stall by what ran since the previous check: plugin hooks (and which), Discord's own Flux
  * handling, and the rest. The span also holds up to one check interval before the stall began, so
  * the split is an estimate; each part is capped so they never add up to more than the stall.
  */
-function explainStall(late: number, at: number) {
+function explainStall(late: number, at: number, gcAll: number) {
 	const top: { id: string; ms: number }[] = []
 	let hookTotal = 0
 	let topHook: Stall['topHook']
@@ -587,12 +660,14 @@ function explainStall(late: number, at: number) {
 		flux.totalMs - previous.fluxMs - (flux.hookMs - previous.fluxHookMs),
 	)
 	const fluxMs = Math.min(fluxAll, late - hookMs)
+	const gcMs = Math.min(gcAll, late - hookMs - fluxMs)
 	const stall: Stall = {
 		at,
 		ms: late,
 		hookMs,
 		fluxMs,
-		otherMs: Math.max(0, late - hookMs - fluxMs),
+		gcMs,
+		otherMs: Math.max(0, late - hookMs - fluxMs - gcMs),
 		top: top.slice(0, 3),
 		slowest: slowestMs
 			? { id: slowestId, label: slowestLabel, ms: slowestMs }
@@ -614,12 +689,13 @@ function explainStall(late: number, at: number) {
 /** One check of the JS thread; `late` is how long after its due time it ran. */
 export function onTick(late: number, now: number) {
 	const began = clock()
+	const gcMs = gcSinceCheck()
 	if (state.active && late >= STALL_MS) {
 		// A check this late means the app was suspended in the background, not that the thread was busy.
 		if (late >= SUSPENDED_MS) {
 			state.pausedMs += late
 			pauseRecording(late)
-		} else explainStall(late, now)
+		} else explainStall(late, now, gcMs)
 	}
 	snapshot()
 	overhead.tickMs += clock() - began
@@ -766,6 +842,54 @@ export function countFrames() {
 	}
 }
 
+const TIMERS = ['setTimeout', 'setInterval', 'requestAnimationFrame'] as const
+
+/**
+ * Times the callbacks of timers a plugin starts from its own code (its start, its hooks, its other
+ * timers), so polling and delayed work count for the plugin too. Timers started anywhere else are
+ * left alone and cost one check.
+ */
+function wrapTimers(): (() => void) | undefined {
+	const undo: (() => void)[] = []
+	const target = globalThis as unknown as Api
+	for (const name of TIMERS) {
+		const original = target[name]
+		if (typeof original !== 'function') continue
+		const fn = ((original as Fn & { [ORIGINAL]?: Fn })[ORIGINAL] ??
+			original) as Fn
+		const wrapper = function (this: unknown, ...args: unknown[]) {
+			// setInterval is rare and long-lived (polling), so its caller is also looked up in the stack;
+			// setTimeout is called far too often for that.
+			const id =
+				current ??
+				(name === 'setInterval' && state.active ? stackOwner() : undefined)
+			if (
+				state.active &&
+				id &&
+				id !== SELF &&
+				id !== UNKNOWN &&
+				typeof args[0] === 'function'
+			) {
+				try {
+					const entry = statsOf(id)
+					args[0] = timed(entry, siteOf(entry, `timer ${name}`), args[0] as Fn)
+				} catch {
+					// The timer then runs untimed.
+				}
+			}
+			return fn.apply(this, args)
+		}
+		;(wrapper as Fn & { [ORIGINAL]?: Fn })[ORIGINAL] = fn
+		const restore = swap(target, name, wrapper)
+		if (restore) undo.push(restore)
+	}
+	return undo.length
+		? () => {
+				for (const restore of undo.reverse()) restore()
+			}
+		: undefined
+}
+
 /**
  * Wraps the shared Valenced APIs that plugins use to hook into Discord. Plugin scripts read
  * `valenced.patcher.after` and the like each time they call it, so hooks registered from now on
@@ -888,6 +1012,7 @@ export function install(unscoped: unknown): () => void {
 		retry = setTimeout(again, 2000)
 		keep(() => retry && clearTimeout(retry))
 	}
+	keep(wrapTimers())
 	calibrate()
 	keep(watchThread())
 	// A restart of this script keeps the numbers that hooks of the earlier run kept counting.
@@ -930,8 +1055,11 @@ export function reset() {
 	breakdown.ms = 0
 	breakdown.hookMs = 0
 	breakdown.fluxMs = 0
+	breakdown.gcMs = 0
 	breakdown.otherMs = 0
 	culprits.clear()
+	memory.gcMs = 0
+	memory.gcCount = 0
 	flux.totalMs = 0
 	flux.hookMs = 0
 	flux.calls = 0
@@ -997,6 +1125,7 @@ const KINDS: [prefix: string, name: string][] = [
 	['instead', 'Patches'],
 	['flux', 'Flux handlers'],
 	['module found', 'Module callbacks'],
+	['timer', 'Timers'],
 ]
 
 /** The kind of hook a site label starts with, for example "afterJSX Text" is a JSX hook. */

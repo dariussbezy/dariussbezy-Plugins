@@ -12,6 +12,13 @@ export type FluxMessageEvent = {
 	changesByChannelId?: Record<string, SyncChanges | undefined>
 	/** LOAD_MESSAGES_SUCCESS: one unbroken page of messages from the server. */
 	messages?: RawMessage[]
+	/** LOAD_MESSAGES_SUCCESS: false when the page reaches the channel's first / newest message. */
+	hasMoreBefore?: boolean
+	hasMoreAfter?: boolean
+	/** LOAD_MESSAGES_SUCCESS: when the page was asked for. */
+	requestStartTime?: number
+	/** LOAD_MESSAGES_SUCCESS: a page for the "In case you missed it" feed. */
+	forICYMI?: boolean
 }
 
 export type SyncChanges = {
@@ -22,9 +29,13 @@ export type SyncChanges = {
 
 export const MaxCacheSize = 200000
 export const MinCacheSize = 100
-export const JournalLimit = 200
+export const JournalLimit = 2000
 const TextLimit = 1600
-const SnapshotAge = 24 * 60 * 60 * 1000
+const FieldLimit = 6000
+const SnapshotAge = 7 * 24 * 60 * 60 * 1000
+const DiscordEpoch = 1420070400000n
+/** Messages newer than this when a page arrives may simply have been sent after it was fetched. */
+const PageSlack = 15000
 const KeptFields = [
 	'id',
 	'channel_id',
@@ -111,7 +122,10 @@ export function createEngine(env: Env) {
 		for (const field of KeptFields) {
 			if (source[field] === undefined) continue
 			try {
-				original[field] = JSON.parse(JSON.stringify(source[field]))
+				const json = JSON.stringify(source[field])
+				// Very large fields (long embeds, components) would make the saved cache huge.
+				if (json !== undefined && json.length <= FieldLimit)
+					original[field] = JSON.parse(json)
 			} catch {
 				// Transient fields that cannot be serialised are not needed.
 			}
@@ -235,32 +249,92 @@ export function createEngine(env: Env) {
 		})
 	}
 
+	const isSnowflake = (id: unknown): id is string =>
+		typeof id === 'string' && /^\d+$/.test(id)
+	const createdAt = (id: string) => Number((BigInt(id) >> 22n) + DiscordEpoch)
+	const editedAt = (
+		message: RawMessage | Record<string, unknown> | undefined,
+	) => {
+		const raw = message as Record<string, unknown> | undefined
+		return String(raw?.edited_timestamp ?? raw?.editedTimestamp ?? '')
+	}
+	/** Messages that only exist on this phone: not sent yet, failed, or only visible to you. */
+	const localOnly = (message: RawMessage) => {
+		const raw = message as Record<string, unknown>
+		const state = raw.state
+		return (
+			(typeof state === 'string' && state !== 'SENT') ||
+			Number(raw.flags ?? 0) & 64
+		)
+	}
+
 	/**
 	 * A page from the server has no gaps, so a message seen earlier whose id falls inside the page but
-	 * is not in it was deleted while Discord was not connected (no MESSAGE_DELETE ever came).
+	 * is not in it was deleted while Discord was not connected (no MESSAGE_DELETE ever came). A page
+	 * that reaches the newest (or first) message also covers what was seen after (or before) it.
 	 */
 	function findMissed(event: FluxMessageEvent) {
 		const { channelId, messages } = event
-		if (!channelId || !Array.isArray(messages) || messages.length < 2)
-			return false
-		const ids = messages
-			.map(message => message?.id)
-			.filter((id): id is string => typeof id === 'string' && /^\d+$/.test(id))
-		if (ids.length < 2) return false
+		if (!channelId || !Array.isArray(messages) || event.forICYMI) return false
+		const ids = messages.map(message => message?.id).filter(isSnowflake)
+		if (!ids.length) return false
 		const present = new Set(ids)
 		const sorted = ids.map(BigInt).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
 		const low = sorted[0]
 		const high = sorted[sorted.length - 1]
+		const fetchedAt =
+			typeof event.requestStartTime === 'number' && event.requestStartTime > 0
+				? Math.min(event.requestStartTime, Date.now())
+				: Date.now()
 		let seen = false
 		for (const snapshot of [...recent.values()]) {
 			if (snapshot.channelId !== channelId || present.has(snapshot.id)) continue
-			if (!/^\d+$/.test(snapshot.id)) continue
-			const id = BigInt(snapshot.id)
+			if (!isSnowflake(snapshot.id)) continue
 			// Ephemeral messages (only you can see them) are never in pages from the server.
-			const flags = Number(snapshot.original?.flags ?? 0)
-			if (id <= low || id >= high || flags & 64) continue
+			if (Number(snapshot.original?.flags ?? 0) & 64) continue
+			const id = BigInt(snapshot.id)
+			const inside = ids.length > 1 && id > low && id < high
+			const newer =
+				event.hasMoreAfter === false &&
+				id > high &&
+				createdAt(snapshot.id) < fetchedAt - PageSlack
+			const older = event.hasMoreBefore === false && id < low
+			if (!(inside || newer || older)) continue
 			log('deleted', snapshot)
 			recent.delete(keyOf(channelId, snapshot.id))
+			seen = true
+		}
+		return seen
+	}
+
+	/**
+	 * Remembers the messages of a loaded page, so a message that was only looked at (never received
+	 * live) is still known when it is deleted later, also after a restart. A page from the server is
+	 * the truth: a message whose text changed since it was seen was edited while the app was closed.
+	 * Pages from the phone's cache never replace what was already seen.
+	 */
+	function learnPage(event: FluxMessageEvent, fromServer: boolean) {
+		const { channelId, messages } = event
+		if (!channelId || !Array.isArray(messages)) return false
+		let seen = fromServer && findMissed(event)
+		for (const message of messages) {
+			if (!message || !isSnowflake(message.id) || localOnly(message)) continue
+			const key = keyOf(channelId, message.id)
+			const old = recent.get(key)
+			const known = old && fresh(old) ? old : undefined
+			if (known && !fromServer) continue
+			const next = toSnapshot(message, channelId, event.guildId, known)
+			if (!next) continue
+			if (known) {
+				const edited =
+					typeof message.content === 'string' &&
+					message.content !== known.content &&
+					!!editedAt(message) &&
+					editedAt(message) !== editedAt(known.original)
+				if (!edited) continue
+				log('edited', known, next)
+			}
+			remember(next)
 			seen = true
 		}
 		return seen
@@ -291,7 +365,12 @@ export function createEngine(env: Env) {
 			}
 			return seen
 		}
-		if (event.type === 'LOAD_MESSAGES_SUCCESS') return findMissed(event)
+		if (event.type === 'LOAD_MESSAGES_SUCCESS') return learnPage(event, true)
+		if (
+			event.type === 'LOAD_MESSAGES_SUCCESS_CACHED' ||
+			event.type === 'LOCAL_MESSAGES_LOADED'
+		)
+			return learnPage(event, false)
 		const { message } = event
 		const channelId =
 			event.channelId ?? message?.channel_id ?? message?.channelId
@@ -336,6 +415,7 @@ export function createEngine(env: Env) {
 
 	return {
 		observe,
+		learnPage,
 		trim,
 		/** Drops cached messages that the current filters would no longer keep. */
 		prune() {

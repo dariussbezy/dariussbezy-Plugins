@@ -27,6 +27,8 @@ export interface Row {
 	oldest: string | null
 	/** True when the pings come from the "keep unvisited pings" queue. */
 	queued: boolean
+	/** With @everyone or roles excluded: the messages are still being checked. */
+	checking?: boolean
 	lastMessageId: string | null
 }
 
@@ -36,6 +38,8 @@ export interface RowPings {
 	exact: boolean
 	/** Message to open when no exact ping is known. */
 	fallback?: string
+	/** Every unread message was looked at, so `pings` is the full list. */
+	checked?: boolean
 }
 
 interface RawMessage {
@@ -67,7 +71,7 @@ interface Http {
 	}): Promise<{ body?: RawMessage[] }>
 }
 
-const PAGE_SIZE = 50
+const PAGE_SIZE = 100
 const MAX_PAGES = 8
 const MAX_CHANNELS = 300
 const PER_CHANNEL = 25
@@ -284,14 +288,19 @@ export function getRows(): Row[] {
 		if (filtering && !dm && !pending.length && mentions > 0) {
 			const key = `${oldest}:${mentions}`
 			const hit = resolved.get(channelId)
-			if (hit?.key === key)
-				count = hit.value.pings.filter(
+			if (hit?.key === key) {
+				const left = hit.value.pings.filter(
 					ping => !visited.get(channelId)?.has(ping.id),
 				).length
-			else if (!failed.has(`${channelId}:${key}`))
-				void resolve(row).then(notify, () => {
-					failed.add(`${channelId}:${key}`)
-				})
+				// Only a look at every unread message can say a chat has no pings for you.
+				if (left > 0 || hit.value.checked) count = left
+			} else {
+				row.checking = true
+				if (!failed.has(`${channelId}:${key}`))
+					void resolve(row).then(notify, () => {
+						failed.add(`${channelId}:${key}`)
+					})
+			}
 			row.count = count
 		}
 		if (count <= 0) continue
@@ -326,7 +335,8 @@ async function fetchMessages(
 async function scan(row: Row, epoch: number): Promise<RowPings> {
 	const local = captured.get(row.channelId) ?? []
 	const known = selectPings(local, row.oldest, row.count)
-	if (known.length >= row.count) return { pings: known, exact: true }
+	if (known.length >= row.count)
+		return { pings: known, exact: true, checked: true }
 	const ctx = pingContext(channels()?.getChannel(row.channelId))
 	const fallback = row.oldest ?? undefined
 	if (!ctx) return { pings: known, exact: false, fallback }
@@ -393,6 +403,7 @@ async function scan(row: Row, epoch: number): Promise<RowPings> {
 		pings,
 		exact: isExact(pings, row.count, complete || row.oldest != null),
 		fallback,
+		checked: complete,
 	}
 }
 

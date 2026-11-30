@@ -51,7 +51,7 @@ const LEGACY_ALERT = 'legacy-alert-'
 export default plugin({
 	SettingsComponent: withStats(manifest, SettingsComponent),
 	start({ cleanup, logger }) {
-		cleanup(startStatsFor(manifest))
+		cleanup(startStatsFor(manifest, undefined, logger))
 		let intl: Intl | undefined
 		// `t` is a lazy proxy, so a message is read directly instead of checked with `in`.
 		const text = (key: string) => {

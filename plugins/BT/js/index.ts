@@ -1,4 +1,5 @@
 import { ToastActionCreators } from '@valenced/discord/actions'
+import { Stores } from '@valenced/discord/flux'
 import { getModuleWithImportedPath } from '@valenced/discord/utils/modules/finders'
 import { Clipboard } from '@valenced/externals/react-native-clipboard'
 import { lookupModule } from '@valenced/modules/finders'
@@ -37,6 +38,26 @@ const toastUtils = () =>
 			'popToast',
 		),
 	)[0]
+
+/**
+ * Discord's accessibility setting "minimum toast duration": its ToastContainer shows every toast
+ * for Math.max(duration, minToastDurationMs), so a shorter duration has to be closed by hand.
+ */
+function minimumMs() {
+	try {
+		const store = Stores.AccessibilityStore as unknown as
+			| Record<string, unknown>
+			| undefined
+		const value = store?.minToastDurationMs
+		const ms = typeof value === 'function' ? value.call(store) : value
+		return typeof ms === 'number' && Number.isFinite(ms) ? ms : 0
+	} catch {
+		return 0
+	}
+}
+
+/** Discord's usual floor; shorter toasts are closed by hand too, in case it applies. */
+const DISCORD_DEFAULT_MS = 5000
 
 /** Removes entries that have no toast, so Discord's container never reads a missing one. */
 function dropBrokenToasts() {
@@ -130,7 +151,7 @@ export default plugin<{ jsonStorage: Settings }>({
 	jsonStorage: { load: true, default: DefaultSettings },
 	SettingsComponent: withStats(manifest, SettingsComponent),
 	async start({ cleanup, jsonStorage, logger }) {
-		cleanup(startStatsFor(manifest, jsonStorage))
+		cleanup(startStatsFor(manifest, jsonStorage, logger))
 		// Android can start the plugin before its saved settings are read, which made the options look off.
 		await jsonStorage.get()
 		const settings = () => ({ ...DefaultSettings, ...jsonStorage.cache })
@@ -159,6 +180,41 @@ export default plugin<{ jsonStorage: Settings }>({
 			clearTimeout(timer)
 			clearTimeout(pending)
 		})
+
+		/**
+		 * Closes this toast `ms` after it shows. Discord's store keeps the options object itself as
+		 * the toast, so the toast is told apart by that object; one still waiting in the queue gets
+		 * its full time once it is on screen, and one that is already gone is left alone.
+		 */
+		const closeAfter = (options: object | undefined, ms: number) => {
+			clearTimeout(timer)
+			let shownAt = 0
+			let checks = 0
+			const tick = () => {
+				if (!active) return
+				const map = toastUtils()?.useToastStore?.getState?.()?.currentToastMap
+				if (!map || !options) {
+					// Without the store, close whatever is on screen after the time.
+					timer = setTimeout(() => ToastActionCreators.close(), ms + ENTER_MS)
+					return
+				}
+				const shown = [...map.values()].some(entry => entry?.toast === options)
+				if (shown) {
+					shownAt ||= Date.now()
+					const left = shownAt + ms + ENTER_MS - Date.now()
+					if (left <= 0) {
+						ToastActionCreators.close()
+						return
+					}
+					timer = setTimeout(tick, Math.min(left, 500))
+					return
+				}
+				// Gone already, or never shown within a minute.
+				if (shownAt || ++checks > 240) return
+				timer = setTimeout(tick, 250)
+			}
+			tick()
+		}
 
 		cleanup(
 			instead(ToastActionCreators, 'open', ((
@@ -193,9 +249,10 @@ export default plugin<{ jsonStorage: Settings }>({
 								Math.max(0, lastText.length - 40) * EXTRA_MS_PER_CHAR,
 							)
 						// With pause on, only our timer closes the toast, so it can be stopped while touched.
-						// Discord honours any duration (default 3 s) and queues toasts, so a timer of our
-						// own is only needed for pause: it could otherwise close the next toast early.
-						const closeByHand = applied.pause
+						// Discord never closes a toast before its minimum duration, so shorter ones are
+						// closed by hand too, counted from when they show so a queued toast is not cut short.
+						const closeByHand =
+							applied.pause || ms < Math.max(minimumMs(), DISCORD_DEFAULT_MS)
 						if (options && typeof options === 'object') {
 							const duration = applied.pause ? LONG_MS : ms
 							if (isNew) options.duration = duration
@@ -207,11 +264,7 @@ export default plugin<{ jsonStorage: Settings }>({
 						clearTimeout(timer)
 						deadline = Date.now() + ms + ENTER_MS
 						visibleUntil = deadline
-						if (closeByHand)
-							timer = setTimeout(
-								() => ToastActionCreators.close(),
-								ms + ENTER_MS,
-							)
+						if (closeByHand) closeAfter(options, ms)
 					} catch (error) {
 						logger.error('Could not change a toast', error)
 					}

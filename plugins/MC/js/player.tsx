@@ -18,11 +18,11 @@ import { control, formatTime, openPlayer, positionOf, useMusic } from './music'
 import { openSearch } from './search'
 import { lazyStyles, setDockMode, useSettings } from './shared'
 import {
-	findSvg,
 	resolveColor,
 	TransparentBlur,
 	TransparentRadius,
 	TransparentRim,
+	useSvgKit,
 	useTransparent,
 	withAlpha,
 } from './transparent'
@@ -261,7 +261,8 @@ function WaveBar({
 	const { theme } = (Design as any).useThemeContext()
 	const color = resolveColor(theme, ['TEXT_LINK', 'INTERACTIVE_ACTIVE'])
 	// react-native-svg needs a plain color string, not a Discord token.
-	const kit = color ? findSvg() : null
+	const svg = useSvgKit()
+	const kit = color ? svg : null
 	const Svg = kit?.Svg
 	const Path = kit?.Path
 	const tileWidth = width + WAVE_PERIOD + COLUMN_STEP + 1

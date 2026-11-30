@@ -1,9 +1,50 @@
+import {
+	existsSync,
+	getConstants,
+	readFileSync,
+	writeFile,
+} from '@valenced/modules/native/fs'
 import { JournalLimit, MaxCacheSize, MinCacheSize } from './engine'
 import { DefaultSettings } from './types'
 import type { Data, Entry, Settings, Snapshot } from './types'
 
 const Day = 24 * 60 * 60 * 1000
 const SaveDelay = 1000
+/** The message cache can be large, so a change to it alone is saved less often. */
+const CacheSaveDelay = 15_000
+const BackupDelay = 30_000
+
+type Backup = { at: number; settings?: Settings; entries: Entry[] }
+
+/**
+ * A second copy of the settings and the journal, in two files written in turn, so one is always
+ * whole even when the app is killed while saving. Used only when the plugin's storage comes back
+ * empty, so removed entries never return from it.
+ */
+function backupPath(slot: number) {
+	const { data } = getConstants()
+	return `${data.replace(/\/$/, '')}/dariuss-aml-backup-${slot}.json`
+}
+
+function readBackup(): Backup | undefined {
+	let best: Backup | undefined
+	for (const slot of [0, 1]) {
+		try {
+			const path = backupPath(slot)
+			if (!existsSync(path)) continue
+			const backup = JSON.parse(readFileSync(path)) as Backup
+			if (
+				typeof backup?.at === 'number' &&
+				Array.isArray(backup.entries) &&
+				(!best || backup.at > best.at)
+			)
+				best = backup
+		} catch {
+			// A half-written copy; the other one is used.
+		}
+	}
+	return best
+}
 
 export type JournalState = { settings: Settings; entries: Entry[] }
 
@@ -77,6 +118,38 @@ export function createJournal(options: {
 	let state: JournalState = { settings: DefaultSettings, entries: [] }
 	let timer: ReturnType<typeof setTimeout> | undefined
 	let writes: Promise<unknown> = Promise.resolve()
+	let backedUpAt = 0
+	let slot = 0
+	let backupTimer: ReturnType<typeof setTimeout> | undefined
+
+	function backup() {
+		if (backupTimer !== undefined) {
+			clearTimeout(backupTimer)
+			backupTimer = undefined
+		}
+		backedUpAt = Date.now()
+		slot = slot ? 0 : 1
+		const { settings, entries } = state
+		const copy: Backup = {
+			at: backedUpAt,
+			settings,
+			entries: settings.persist ? prune(entries) : [],
+		}
+		try {
+			void writeFile(backupPath(slot), JSON.stringify(copy)).catch(
+				options.report,
+			)
+		} catch (error) {
+			options.report(error)
+		}
+	}
+	/** At most every 30 seconds, except right away when asked (going to the background, removals). */
+	function scheduleBackup(now = false) {
+		if (now) return backup()
+		const wait = backedUpAt + BackupDelay - Date.now()
+		if (wait <= 0) return backup()
+		backupTimer ??= setTimeout(backup, wait)
+	}
 
 	const prune = (entries: Entry[], settings = state.settings) => {
 		const cutoff = settings.retentionDays
@@ -90,11 +163,14 @@ export function createJournal(options: {
 		for (const listener of listeners) listener()
 	}
 
-	function flush() {
+	let due = Number.POSITIVE_INFINITY
+
+	function flush(backupNow = false) {
 		if (timer !== undefined) {
 			clearTimeout(timer)
 			timer = undefined
 		}
+		due = Number.POSITIVE_INFINITY
 		const { settings, entries } = state
 		const data: Data = {
 			settings,
@@ -104,11 +180,19 @@ export function createJournal(options: {
 		writes = writes
 			.then(() => options.storage.set(data, true))
 			.catch(options.report)
+		scheduleBackup(backupNow)
 		return writes
 	}
 
-	function schedule() {
-		timer ??= setTimeout(() => void flush(), SaveDelay)
+	/** Saves after `delay`, or sooner when a save is already due sooner. */
+	function schedule(delay = SaveDelay) {
+		const at = Date.now() + delay
+		if (timer !== undefined) {
+			if (due <= at) return
+			clearTimeout(timer)
+		}
+		due = at
+		timer = setTimeout(() => void flush(), delay)
 	}
 
 	return {
@@ -117,7 +201,25 @@ export function createJournal(options: {
 			listeners.add(listener)
 			return () => void listeners.delete(listener)
 		},
-		load(data: Partial<Data> | undefined) {
+		load(stored: Partial<Data> | undefined) {
+			let data = stored
+			// Storage that came back empty (lost while saving) is filled from the backup copy. A journal
+			// the user cleared was backed up empty too, so nothing removed comes back.
+			if (!data?.entries?.length) {
+				const copy = readBackup()
+				if (copy?.entries.length) {
+					const untouched =
+						!data?.settings ||
+						JSON.stringify(data.settings) === JSON.stringify(DefaultSettings)
+					data = {
+						...data,
+						settings: untouched
+							? (copy.settings ?? data?.settings)
+							: data?.settings,
+						entries: copy.entries,
+					} as Partial<Data>
+				}
+			}
 			const settings = normalizeSettings(data?.settings)
 			// Caches saved before "remember new messages" existed implied it.
 			if (data?.settings?.rememberReceived === undefined && settings.persist)
@@ -157,12 +259,14 @@ export function createJournal(options: {
 				entries: state.entries.filter(entry => !selected.has(entry)),
 			}
 			emit()
-			void flush()
+			void flush(true)
 		},
 		/** The cache changed; save it if it is being remembered. */
 		touched() {
-			if (state.settings.persist || state.settings.rememberReceived) schedule()
+			if (state.settings.persist || state.settings.rememberReceived)
+				schedule(CacheSaveDelay)
 		},
+		/** Saves now; `backupNow` also writes the backup copy (when the app goes to the background). */
 		flush,
 		reset() {
 			state = { settings: state.settings, entries: [] }

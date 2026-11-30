@@ -37,7 +37,7 @@ interface ChannelStoreLike {
 export default plugin<{ jsonStorage: Settings }>({
 	jsonStorage: { load: true, default: DefaultSettings },
 	start({ cleanup, jsonStorage, logger }) {
-		cleanup(startStatsFor(manifest, jsonStorage))
+		cleanup(startStatsFor(manifest, jsonStorage, logger))
 		const relationships = Stores.RelationshipStore as unknown as
 			| RelationshipStoreLike
 			| undefined

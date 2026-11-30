@@ -135,10 +135,13 @@ export default plugin<{ jsonStorage: Settings }>({
 	start({ cleanup, jsonStorage, logger }) {
 		bindStorage(jsonStorage)
 		cleanup(
-			startStats({
-				manifest,
-				settings: getSettings,
-			}),
+			startStats(
+				{
+					manifest,
+					settings: getSettings,
+				},
+				logger,
+			),
 			getModules(
 				// modules/emojis/native/useFrequentlyUsedReactionEmojis
 				withProps<FrequentEmojis>('useFrequentlyUsedReactionEmojis'),

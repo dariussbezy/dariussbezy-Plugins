@@ -9,10 +9,14 @@ import type { StatsSource } from './stats'
 
 type Manifest = { id: string; version: string }
 type Storage = { cache?: unknown }
+type Logger = { error?: (...args: unknown[]) => unknown }
 
-/** Statistics for a plugin; its settings are read from its jsonStorage when it has one. */
-export const startStatsFor = (manifest: Manifest, storage?: Storage) =>
-	startStats({ manifest, settings: () => storage?.cache })
+/** Statistics for a plugin; its settings are read from its jsonStorage when it has one, and its logger's errors are counted. */
+export const startStatsFor = (
+	manifest: Manifest,
+	storage?: Storage,
+	logger?: unknown,
+) => startStats({ manifest, settings: () => storage?.cache }, logger as Logger)
 
 /** A row that sends the statistics report right away and says whether it went through. */
 export function StatsButton(source: StatsSource) {
@@ -22,7 +26,7 @@ export function StatsButton(source: StatsSource) {
 			<Design.TableRow
 				icon={<TableRowAssetIcon name="AnalyticsIcon" />}
 				label="Send statistics now"
-				subLabel="Sends your plugin version, device and settings to the developer right away."
+				subLabel="Sends your plugin versions, device, settings and recent errors to the developer right away."
 				disabled={sending}
 				onPress={async () => {
 					setSending(true)

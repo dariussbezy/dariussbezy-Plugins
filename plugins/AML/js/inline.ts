@@ -223,6 +223,8 @@ export function createInline(host: InlineHost) {
 	const removers: (() => void)[] = []
 	let active = true
 	let rendererFound = false
+	/** When the plugin started: the chat's row renderer may load only after the first channel. */
+	let startedAt = 0
 	let scheduled = false
 	let refreshAll = false
 	let grouped: { source?: readonly Entry[]; byMessage: Map<string, Entry[]> } =
@@ -844,7 +846,10 @@ export function createInline(host: InlineHost) {
 		)
 			? { ...loaded, messages }
 			: loaded
-		if (!rendererFound || !payload.channelId) return payload
+		// After a restart the first channel loads before Discord loads its row renderer; the rows are
+		// drawn after it is patched, so retained messages go back in during the first minute too.
+		const canDraw = rendererFound || Date.now() - startedAt < 60_000
+		if (!canDraw || !payload.channelId) return payload
 		const present = new Set(payload.messages.map(message => message.id))
 		const sorted = payload.messages
 			.map(message => message.id)
@@ -969,6 +974,7 @@ export function createInline(host: InlineHost) {
 	}
 
 	function start() {
+		startedAt = Date.now()
 		const patched = new WeakSet<object>()
 		removers.push(
 			getModules(

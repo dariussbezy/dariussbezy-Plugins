@@ -33,8 +33,8 @@ import type { Settings } from './shared'
 
 export default plugin<{ jsonStorage: Settings }>({
 	jsonStorage: { load: true, default: DefaultSettings },
-	async start({ cleanup, jsonStorage, plugin: self }) {
-		cleanup(startStatsFor(manifest, jsonStorage))
+	async start({ logger, cleanup, jsonStorage, plugin: self }) {
+		cleanup(startStatsFor(manifest, jsonStorage, logger))
 		const ctx: Ctx = { cleanup, report: error => self.reportError(error) }
 
 		cleanup(await initStore(jsonStorage))

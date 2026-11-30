@@ -1,4 +1,5 @@
 import type { JsonStorage } from '@valenced/json-storage'
+import type { IconInfo } from './reorder'
 
 export interface Settings {
 	/** Every action label seen so far, in the order the user wants, with section breaks between. */
@@ -90,4 +91,33 @@ export function learn(order: readonly string[], groups: readonly string[][]) {
 			}
 		}
 	return changed ? next : null
+}
+
+let pending: { sections: string[][]; icons: Map<string, IconInfo> } | null =
+	null
+/** Remembers new action labels and their icons after the render, never during it. */
+export function remember(sections: string[][], icons: Map<string, IconInfo>) {
+	if (!sections.some(section => section.length)) return
+	pending = { sections, icons }
+	setTimeout(() => {
+		if (!pending) return
+		const { order, icons: saved } = getSettings()
+		const next = learn(order, pending.sections)
+		let iconsChanged = false
+		const nextIcons = { ...saved }
+		for (const [label, { component, name, id }] of pending.icons) {
+			if (component) sessionIcons.set(label, component)
+			const known = saved[label]
+			if ((name || id != null) && (known?.name !== name || known?.id !== id)) {
+				nextIcons[label] = { name, id }
+				iconsChanged = true
+			}
+		}
+		pending = null
+		if (next?.length || iconsChanged)
+			setSettings({
+				...(next?.length ? { order: next } : {}),
+				...(iconsChanged ? { icons: nextIcons } : {}),
+			})
+	}, 0)
 }

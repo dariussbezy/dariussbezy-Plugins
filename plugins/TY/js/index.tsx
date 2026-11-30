@@ -10,8 +10,8 @@ export default plugin<{ jsonStorage: Settings }>({
 		load: true,
 		default: DefaultSettings,
 	},
-	async start({ cleanup, jsonStorage, plugin }) {
-		cleanup(startStatsFor(manifest, jsonStorage))
+	async start({ logger, cleanup, jsonStorage, plugin }) {
+		cleanup(startStatsFor(manifest, jsonStorage, logger))
 		await jsonStorage.get()
 		setStorage(jsonStorage)
 		cleanup(() => setStorage(undefined))

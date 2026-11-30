@@ -8,8 +8,8 @@ import type { LegacyStorage, Settings } from './shared'
 
 export default plugin<{ jsonStorage: Settings }>({
 	jsonStorage: { load: true, default: DefaultSettings },
-	async start({ aml, jsonStorage, cleanup, plugin: instance }) {
-		cleanup(startStatsFor(manifest, jsonStorage))
+	async start({ logger, aml, jsonStorage, cleanup, plugin: instance }) {
+		cleanup(startStatsFor(manifest, jsonStorage, logger))
 		if (!aml) throw new Error('Adv. Message Logger is required')
 		const saved = (await jsonStorage.get()) as Settings & LegacyStorage
 		// Versions before 2 kept a journal and nested settings of their own; the journal now lives in AML.

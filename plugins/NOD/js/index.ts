@@ -33,7 +33,7 @@ type Render = Record<string, (...args: never[]) => unknown>
 export default plugin({
 	SettingsComponent: withStats(manifest, SettingsComponent),
 	start({ cleanup, logger }) {
-		cleanup(startStatsFor(manifest))
+		cleanup(startStatsFor(manifest, undefined, logger))
 		let lastRender = 0
 		const patched = new WeakSet<object>()
 

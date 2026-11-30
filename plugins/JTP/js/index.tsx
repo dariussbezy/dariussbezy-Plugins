@@ -45,7 +45,7 @@ export default plugin<{ jsonStorage: Settings }>({
 		default: DefaultSettings,
 	},
 	start({ cleanup, jsonStorage, logger, plugin }) {
-		cleanup(startStatsFor(manifest, jsonStorage))
+		cleanup(startStatsFor(manifest, jsonStorage, logger))
 		// The profile bar button can only be patched before it first renders.
 		if (plugin.startedLate) {
 			plugin.requireReload()

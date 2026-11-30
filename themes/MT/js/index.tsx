@@ -68,8 +68,8 @@ export default plugin<{ jsonStorage: Record<string, never> }>({
 	async init() {
 		Settings = (await import('./settings')).default
 	},
-	async start({ jsonStorage, cleanup, plugin: instance }) {
-		cleanup(startStatsFor(manifest, jsonStorage))
+	async start({ logger, jsonStorage, cleanup, plugin: instance }) {
+		cleanup(startStatsFor(manifest, jsonStorage, logger))
 		void refreshColors(manifest.id, palette)
 		const { startAppearance } = await import('./layout')
 		cleanup(startAppearance((error: unknown) => instance.reportError(error)))

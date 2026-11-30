@@ -95,14 +95,49 @@ export type IgnoreScope = 'user' | 'server' | 'channel' | 'DM'
 
 export type Data = { settings: Settings; entries: Entry[]; recent: Snapshot[] }
 
+export type FilterPlace = 'all' | 'servers' | 'dms'
+export type FilterSender = 'all' | 'people' | 'bots' | 'me' | 'others'
+export type FilterRange =
+	| 'any'
+	| 'hour'
+	| 'today'
+	| 'day'
+	| 'week'
+	| 'month'
+	| 'custom'
+export type FilterSort = 'newest' | 'oldest' | 'author' | 'channel' | 'longest'
+/** What a logged message must contain or be. */
+export type FilterHas =
+	| 'text'
+	| 'notext'
+	| 'link'
+	| 'media'
+	| 'embed'
+	| 'sticker'
+	| 'ping'
+	| 'everyone'
+	| 'reply'
+	| 'textChanged'
+
+/** The newer fields are optional, so filters saved by older versions still apply. */
 export type HistoryFilter = {
 	query: string
 	kind: 'all' | EntryKind
+	/** Names or ids, separated by commas; a leading ! leaves one out. */
 	author: string
 	channel: string
 	server: string
 	from: string
 	to: string
+	place?: FilterPlace
+	sender?: FilterSender
+	range?: FilterRange
+	has?: FilterHas[]
+	sort?: FilterSort
+	caseSensitive?: boolean
+	wholeWord?: boolean
+	/** The search is a regular expression, tested on the message text. */
+	regex?: boolean
 }
 export type SavedFilter = { name: string; filter: HistoryFilter }
 

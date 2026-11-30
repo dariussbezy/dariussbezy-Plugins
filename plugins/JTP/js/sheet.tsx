@@ -22,7 +22,7 @@ import {
 	openRow,
 	totalOf,
 } from './pings'
-import { listeners } from './shared'
+import { getSettings, listeners } from './shared'
 import type { ImageSourcePropType } from 'react-native'
 import type { Ping } from './logic'
 import type { Row, RowPings } from './pings'
@@ -184,7 +184,7 @@ function rowSubtitle(row: Row, first?: Ping) {
 		: row.queued
 			? 'unvisited ping'
 			: 'unread ping'
-	const meta = `${row.count} ${noun}${row.count === 1 ? '' : 's'}`
+	const meta = `${row.count} ${noun}${row.count === 1 ? '' : 's'}${row.checking ? ' · checking which are for you' : ''}`
 	const time = first ? ` · ${formatTime(snowflakeTime(first.id))}` : ''
 	return first?.text ? `${first.author}: ${first.text}\n${meta}${time}` : meta
 }
@@ -247,7 +247,18 @@ function PingSheet() {
 		setSelectedId(row.channelId)
 		setLoaded(null)
 		try {
-			setLoaded(await loadRow(row))
+			const result = await loadRow(row)
+			const { excludeEveryone, roleMode } = getSettings()
+			if (
+				result.checked &&
+				!result.pings.length &&
+				(excludeEveryone || roleMode !== 'all')
+			) {
+				toast('No pings for you here: only @everyone or roles you left out.')
+				setSelectedId(null)
+				return
+			}
+			setLoaded(result)
 		} catch (error) {
 			fail('Could not load pings')(error)
 			setSelectedId(null)
@@ -387,7 +398,7 @@ function MessagePicker({
 		<>
 			<Button text="Back to chats" variant="secondary" onPress={onBack} />
 			<TableRowGroup>
-				{!loaded && <TableRow label="Loading messages…" />}
+				{!loaded && <TableRow label="Looking for the pings…" />}
 				{pings.map(ping => (
 					<TableRow
 						key={ping.id}

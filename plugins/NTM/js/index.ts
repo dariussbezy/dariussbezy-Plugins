@@ -25,8 +25,8 @@ function isRenderer(value: unknown): value is Renderer {
 
 export default plugin({
 	SettingsComponent: withStats(manifest, SettingsComponent),
-	start({ cleanup, plugin: instance }) {
-		cleanup(startStatsFor(manifest))
+	start({ logger, cleanup, plugin: instance }) {
+		cleanup(startStatsFor(manifest, undefined, logger))
 		let active = true
 		const patched = new WeakSet<object>()
 		// One stable wrapper per original callback, so React does not see new props on every render.
@@ -55,9 +55,14 @@ export default plugin({
 
 			const { onTapUsername, children } = (tree as ReactElement<ElementProps>)
 				.props
+			// The native chat element carries the callback: nothing below it needs walking.
+			if (typeof onTapUsername === 'function') {
+				const wrapped = wrap(onTapUsername as Callback)
+				return wrapped === onTapUsername
+					? tree
+					: cloneElement(tree, { onTapUsername: wrapped })
+			}
 			const changes: ElementProps = {}
-			if (typeof onTapUsername === 'function')
-				changes.onTapUsername = wrap(onTapUsername as Callback)
 			if (children) {
 				const next = blockUsernameTap(children, depth + 1)
 				if (next !== children) changes.children = next

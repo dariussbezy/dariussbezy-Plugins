@@ -16,6 +16,7 @@ export interface StallDetail {
 	ms: number
 	hookMs: number
 	fluxMs: number
+	gcMs: number
 	otherMs: number
 	/** Every plugin that ran hooks in the stall, busiest first. */
 	top: { id: string; ms: number }[]
@@ -27,6 +28,7 @@ export interface Breakdown {
 	ms: number
 	hookMs: number
 	fluxMs: number
+	gcMs: number
 	otherMs: number
 }
 
@@ -40,6 +42,7 @@ export function tally(
 	breakdown.ms += stall.ms
 	breakdown.hookMs += stall.hookMs
 	breakdown.fluxMs += stall.fluxMs
+	breakdown.gcMs = (breakdown.gcMs ?? 0) + stall.gcMs
 	breakdown.otherMs += stall.otherMs
 	for (const item of stall.top) {
 		const entry = culprits.get(item.id) ?? { stalls: 0, ms: 0 }
@@ -96,12 +99,20 @@ const shared: Shared = (holder[KEY] ??= {
 	pausedMs: 0,
 	plugins: new Map(),
 	stalls: { count: 0, ms: 0, max: 0 },
-	breakdown: { count: 0, ms: 0, hookMs: 0, fluxMs: 0, otherMs: 0 },
+	breakdown: { count: 0, ms: 0, hookMs: 0, fluxMs: 0, gcMs: 0, otherMs: 0 },
 	culprits: new Map(),
 	hooks: {},
 	timer: undefined,
 })
-shared.breakdown ??= { count: 0, ms: 0, hookMs: 0, fluxMs: 0, otherMs: 0 }
+shared.breakdown ??= {
+	count: 0,
+	ms: 0,
+	hookMs: 0,
+	fluxMs: 0,
+	gcMs: 0,
+	otherMs: 0,
+}
+shared.breakdown.gcMs ??= 0
 shared.culprits ??= new Map()
 
 export const recording = shared
@@ -123,7 +134,14 @@ export function startRecording(targetMs: number) {
 	shared.targetMs = Math.min(targetMs, MAX_RECORDING_MS)
 	shared.plugins = new Map()
 	shared.stalls = { count: 0, ms: 0, max: 0 }
-	shared.breakdown = { count: 0, ms: 0, hookMs: 0, fluxMs: 0, otherMs: 0 }
+	shared.breakdown = {
+		count: 0,
+		ms: 0,
+		hookMs: 0,
+		fluxMs: 0,
+		gcMs: 0,
+		otherMs: 0,
+	}
 	shared.culprits = new Map()
 	shared.hooks = {}
 	shared.timer = setTimeout(() => stopRecording(), shared.targetMs + 2000)

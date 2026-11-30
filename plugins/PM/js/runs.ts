@@ -56,9 +56,10 @@ export function createRun(activity: string): SavedRun {
 			? {
 					hooks: round((breakdown.hookMs / total) * 100),
 					flux: round((breakdown.fluxMs / total) * 100),
+					gc: round(((breakdown.gcMs ?? 0) / total) * 100),
 					other: round((breakdown.otherMs / total) * 100),
 				}
-			: { hooks: 0, flux: 0, other: 0 },
+			: { hooks: 0, flux: 0, gc: 0, other: 0 },
 		framesLate: frames.total
 			? { dropped: frames.dropped, total: frames.total }
 			: undefined,
@@ -109,9 +110,10 @@ export function compareRuns(a: SavedRun, b: SavedRun) {
 	)
 	if (a.stalls.count || b.stalls.count)
 		lines.push(
-			`Share of stalled time in plugin hooks: ${arrow(a.split.hooks, b.split.hooks, '%')}`,
+			`Share of stalled time in plugin code: ${arrow(a.split.hooks, b.split.hooks, '%')}`,
 			`Share in Discord's Flux handling: ${arrow(a.split.flux, b.split.flux, '%')}`,
-			`Share not measured (React, timers, GC): ${arrow(a.split.other, b.split.other, '%')}`,
+			`Share freeing memory: ${arrow(a.split.gc ?? 0, b.split.gc ?? 0, '%')}`,
+			`Share not measured (React, Discord's timers): ${arrow(a.split.other, b.split.other, '%')}`,
 		)
 	if (a.framesLate && b.framesLate)
 		lines.push(

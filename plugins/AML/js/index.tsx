@@ -16,6 +16,7 @@ import {
 	getChannel,
 	getCurrentUserId,
 	getMessage,
+	heldPage,
 	isLoaded,
 } from './discord'
 import { createEngine } from './engine'
@@ -90,7 +91,7 @@ export default plugin<{ jsonStorage: Data }>({
 		load: true,
 		default: { settings: DefaultSettings, entries: [], recent: [] },
 	},
-	async start({ jsonStorage, cleanup, plugin: instance }) {
+	async start({ logger, jsonStorage, cleanup, plugin: instance }) {
 		const report = (error: unknown) => instance.reportError(error)
 		const providers = new Set<InlineProvider>()
 		const entryListeners = new Set<(entry: Entry) => void>()
@@ -186,19 +187,42 @@ export default plugin<{ jsonStorage: Data }>({
 			},
 		}
 
+		// Message Actions reads the menu of one logged deleted and one edited message, so its list
+		// also has this plugin's buttons. The set is shared by name, without a dependency.
+		const sampleProviders = ((
+			globalThis as Record<string, unknown>
+		).__messageActionsSamples ??= new Set()) as Set<() => unknown[]>
+		const offerSamples = () =>
+			(['deleted', 'edited'] as const).flatMap(kind => {
+				const entry = [...journal.state().entries]
+					.reverse()
+					.find(item => item.kind === kind)
+				return entry
+					? [
+							{
+								label: `${kind} message (logged)`,
+								channelId: entry.before.channelId,
+								messageId: entry.before.id,
+							},
+						]
+					: []
+			})
+		sampleProviders.add(offerSamples)
+		cleanup(() => sampleProviders.delete(offerSamples))
+
 		const restored = journal.load(await jsonStorage.get())
 		if (settings().rememberReceived) engine.restore(restored)
 
 		// A swipe away from the app kills it without stopping the plugin: save when it goes to the background.
 		const appState = AppState.addEventListener('change', state => {
-			if (state !== 'active') void journal.flush()
+			if (state !== 'active') void journal.flush(true)
 		})
 		cleanup(() => appState.remove())
 
 		// Registered first, so it runs last: save, then drop everything held in memory.
 		cleanup(async () => {
 			try {
-				await journal.flush()
+				await journal.flush(true)
 			} finally {
 				engine.clear()
 				journal.reset()
@@ -249,11 +273,32 @@ export default plugin<{ jsonStorage: Data }>({
 		inline.start()
 		cleanup(inline.stop)
 
+		// Discord may load the open channel before this plugin listens (or while its data loads), so
+		// the channels it already holds are compared with what was seen before, once it settled.
+		const catchUp = setTimeout(() => {
+			try {
+				let seen = false
+				for (const channelId of new Set(
+					engine.snapshot().map(snapshot => snapshot.channelId),
+				)) {
+					const page = heldPage(channelId)
+					if (page && engine.learnPage(page.event, page.fromServer)) seen = true
+				}
+				if (seen) journal.touched()
+			} catch (error) {
+				report(error)
+			}
+		}, 3000)
+		cleanup(() => clearTimeout(catchUp))
+
 		cleanup(
-			startStats({
-				manifest,
-				settings: () => journal.state().settings,
-			}),
+			startStats(
+				{
+					manifest,
+					settings: () => journal.state().settings,
+				},
+				logger,
+			),
 		)
 
 		let previous = journal.state()

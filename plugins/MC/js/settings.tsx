@@ -12,7 +12,6 @@ import { presenceReady } from './presence'
 import { openSearch } from './search'
 import { ButtonIds, setSetting, useSettings } from './shared'
 import { reconnect } from './spotify'
-import { blurStatus } from './transparent'
 import type { ComponentProps } from 'react'
 import type {
 	ButtonId,
@@ -250,11 +249,7 @@ export default function SettingsComponent() {
 							<SwitchRow
 								icon="EyeDropperIcon"
 								label="Frosted glass"
-								subLabel={
-									blurStatus()
-										? 'On: blurred, whitish glass. Off: clear glass that only tints the chat behind it.'
-										: 'On: milky, whitish glass. Off: clear glass that only tints the chat behind it. Discord does not blur on this phone, so the frost is imitated.'
-								}
+								subLabel="On: milky frosted glass with a bright top sheen. Off: clear glass that only tints the chat behind it."
 								value={settings.frosted}
 								onValueChange={value => setSetting('frosted', value)}
 							/>

@@ -1,14 +1,13 @@
 import { Tokens } from '@valenced/discord/common/tokens'
 import { Design } from '@valenced/discord/design'
-import { lookupModule } from '@valenced/modules/finders'
-import { withName, withProps } from '@valenced/modules/finders/filters'
-import { createElement, useMemo, useState } from 'react'
+import { getModules, lookupModule } from '@valenced/modules/finders'
 import {
-	Platform,
-	requireNativeComponent,
-	StyleSheet,
-	View,
-} from 'react-native'
+	withDependencies,
+	withName,
+	withProps,
+} from '@valenced/modules/finders/filters'
+import { createElement, useEffect, useMemo, useState } from 'react'
+import { Platform, StyleSheet, View } from 'react-native'
 import { useSettings } from './shared'
 import type { ReactElement } from 'react'
 import type { LayoutChangeEvent, TextStyle, ViewStyle } from 'react-native'
@@ -17,9 +16,8 @@ import type { TransparencyLevel } from './shared'
 /**
  * Transparent look, shared by the player card and the settings preview.
  *
- * On iOS the real blur comes from Discord's own native VisualEffectView (the one behind the Quest dock),
- * found at runtime. Without it, and on Android, the blur is faked with layered translucent fills: a tinted body that lets the chat show through, a thin light
- * edge. Every colour comes from Discord's Tokens, only the alpha is changed.
+ * The glass is drawn with layered translucent fills on every phone: a tinted body that lets the chat
+ * show through, a thin light edge, and for frosted glass a stronger top sheen. No native blur. Every colour comes from Discord's Tokens, only the alpha is changed.
  * Other plugins that must match this look can copy this file as it is.
  */
 
@@ -155,159 +153,59 @@ export function resolveColor(
 	return undefined
 }
 
-type BlurComponent = (props: Record<string, unknown>) => ReactElement | null
-let blurView: BlurComponent | null | undefined
-/** When a lookup last failed. A miss is tried again later: early in startup the module may not be loaded yet. */
-let blurMissAt = 0
-let blurMisses = 0
 /** Waits longer after each miss (3 s, 6 s, 12 s... up to a minute), so a missing module costs little. */
 const retryAfter = (misses: number) =>
 	Math.min(60_000, 3000 * 2 ** Math.max(0, misses - 1))
 /** Never trust the finder's saved miss from an earlier run. */
 const Fresh = { cached: false, initialize: true } as const
 
-const isComponent = (value: unknown): value is BlurComponent =>
-	typeof value === 'function' ||
-	(!!value && typeof value === 'object' && '$$typeof' in value)
-
-/** Where the native blur view was found, for the settings screen. */
-let blurSource: string | null = null
-export const blurStatus = () => {
-	findBlurView()
-	return blurSource
+/**
+ * Touches Discord's blur components the way versions up to 2.0.10 did while looking for a native
+ * blur. Loading them also loads react-native-svg, which the waves, the rim light and the frosted
+ * sheen are drawn with; without this the SVG kit was only found once Discord loaded it on its own.
+ */
+function warmModules() {
+	const design = Design as unknown as Record<string, unknown>
+	for (const name of [
+		'BackgroundBlurView',
+		'BackgroundBlurFill',
+		'VisualEffectView',
+	])
+		try {
+			void design[name]
+		} catch {}
+	for (const name of [
+		'VisualEffectView',
+		'VisualEffectViewIOS',
+		'VisualEffectViewThemed',
+		'BackgroundBlurView',
+		'BackgroundBlurFill',
+	])
+		try {
+			lookupModule(withName<any>(name), Fresh)
+		} catch {}
 }
-
-/** The id of Discord's blur target around the main screen on Android (MainNavigator). */
-let blurTarget = 'mainNavigator'
 
 /**
- * Android: Discord's own VisualEffectView, which blurs what is behind it by sampling the main screen
- * (a DCDVisualEffectViewTarget with the MainNavigator id), the way its own floating surfaces do.
- * Only on devices where Discord itself turns modern blurring on.
+ * The frost layer, first inside the card: a soft white wash that turns the tint milky, on Android
+ * and iOS alike. The sheen and the specular spot drawn by TransparentRim finish the look. Discord's
+ * native blur is not used: it is off on many Android phones and looked black on iOS.
  */
-function androidCandidates(): [string, () => unknown][] {
-	try {
-		return androidLookups()
-	} catch {
-		return []
-	}
-}
-
-function androidLookups(): [string, () => unknown][] {
-	const native = lookupModule(
-		withProps<any>('MODERN_ANDROID_BLURRING_AVAILABLE'),
-		Fresh,
-	)[0] as any
-	if (native?.MODERN_ANDROID_BLURRING_AVAILABLE !== true) return []
-	const navigator = lookupModule(
-		withProps<any>('MAIN_NAVIGATOR_ID', 'getChannelScreen'),
-		Fresh,
-	)[0] as any
-	if (typeof navigator?.MAIN_NAVIGATOR_ID === 'string')
-		blurTarget = navigator.MAIN_NAVIGATOR_ID
-	return [
-		[
-			'VisualEffectView',
-			() => {
-				const found = lookupModule(
-					withName<any>('VisualEffectView'),
-					Fresh,
-				)[0] as any
-				return found?.default ?? found
-			},
-		],
-		['Design.BackgroundBlurView', () => (Design as any).BackgroundBlurView],
-	]
-}
-
-/** Discord's native blur view; null when it cannot be found or is not a component. */
-function findBlurView(): BlurComponent | null {
-	if (blurView) return blurView
-	if (blurView === null && Date.now() - blurMissAt < retryAfter(blurMisses))
-		return null
-	blurView = null
-	const candidates: [string, () => unknown][] =
-		Platform.OS === 'android'
-			? androidCandidates()
-			: [
-					...[
-						'BackgroundBlurView',
-						'BackgroundBlurFill',
-						'VisualEffectView',
-					].map((name): [string, () => unknown] => [
-						`Design.${name}`,
-						() => (Design as any)[name],
-					]),
-					...[
-						'VisualEffectView',
-						'VisualEffectViewIOS',
-						'VisualEffectViewThemed',
-						'BackgroundBlurView',
-						'BackgroundBlurFill',
-					].map((name): [string, () => unknown] => [
-						name,
-						() => {
-							const found = lookupModule(withName<any>(name), Fresh)[0] as any
-							return found?.default ?? found
-						},
-					]),
-					[
-						'native VisualEffectView',
-						() => requireNativeComponent('VisualEffectView'),
-					],
-				]
-	for (const [source, get] of candidates) {
-		try {
-			const component = get()
-			if (isComponent(component)) {
-				blurView = component
-				blurSource = source
-				break
-			}
-		} catch {}
-	}
-	if (!blurView) {
-		blurMissAt = Date.now()
-		blurMisses++
-	}
-	return blurView ?? null
-}
-
-/** Real blur layer to put first inside the card; renders nothing where it is unavailable. */
 export function TransparentBlur({
 	dark,
 	frosted = true,
 }: {
 	dark: boolean
-	/** Clear glass has no blur. */
 	frosted?: boolean
 }): ReactElement | null {
 	if (!frosted) return null
-	const Blur = findBlurView()
-	// custom: without Discord's native blur on this phone, a milky white layer stands in for frosted glass
-	if (!Blur)
-		return createElement(View, {
-			pointerEvents: 'none',
-			style: [
-				StyleSheet.absoluteFill,
-				{ backgroundColor: `rgba(${WHITE},${dark ? 0.14 : 0.3})` },
-			],
-		})
-	return createElement(Blur, {
+	// custom: a white wash is the frost; Discord has no frosted surface a plugin can reuse
+	return createElement(View, {
 		pointerEvents: 'none',
-		style: StyleSheet.absoluteFill,
-		blurAmount: 0.5,
-		// Android: Discord's VisualEffectView props, pointing the blur at the main screen. iOS keeps
-		// exactly the props it had.
-		...(Platform.OS === 'android'
-			? {
-					blurTheme: dark ? 'dark' : 'light',
-					android_blurTargetViewNativeId: blurTarget,
-				}
-			: null),
-		blurEffectName: dark
-			? 'UIBlurEffectStyleSystemThinMaterialDark'
-			: 'UIBlurEffectStyleSystemThinMaterialLight',
+		style: [
+			StyleSheet.absoluteFill,
+			{ backgroundColor: `rgba(${WHITE},${dark ? 0.07 : 0.14})` },
+		],
 	})
 }
 
@@ -402,8 +300,8 @@ export function buildTransparent(
 			textShadowRadius: 4,
 			textShadowOffset: { width: 0, height: 1 },
 		},
-		// Clear glass keeps only a faint top sheen, so it does not turn whitish.
-		sheen: frosted ? row.sheen : row.sheen * 0.25,
+		// Frosted glass has a strong top sheen; clear glass keeps only a faint one, so it does not turn whitish.
+		sheen: frosted ? row.sheen * 1.5 : row.sheen * 0.25,
 		// Android draws the radial spot as a dark patch, so only iOS gets it.
 		spot: frosted && Platform.OS === 'ios' ? row.spot : 0,
 		handle: withAlpha(muted, 0.9),
@@ -425,31 +323,75 @@ export function useTransparent(): TransparentLook | null {
 export type Corners = [number, number, number, number]
 
 type SvgKit = Record<string, any>
+const SvgFilter = () =>
+	withProps<any>(
+		'Svg',
+		'Path',
+		'Defs',
+		'LinearGradient',
+		'RadialGradient',
+		'Stop',
+	)
+
 let svgKit: SvgKit | null | undefined
 let svgMissAt = 0
 let svgMisses = 0
+/** Components that drew without the kit and want to draw again once it is there. */
+const svgListeners = new Set<() => void>()
+
+function takeSvg(found: any) {
+	const kit = found?.default?.Svg ? found.default : found
+	if (!(kit?.Svg && kit.Path && kit.Defs && kit.Stop)) return false
+	if (svgKit !== kit) {
+		svgKit = kit
+		for (const listener of svgListeners) listener()
+	}
+	return true
+}
+
+/**
+ * react-native-svg's index module, matched by its first dependencies (its own sub-modules, at fixed
+ * distances in Discord's bundle) and checked by its exports. Matching by dependencies lets the
+ * finder load it, so the waves and the frosted sheen are there from the start; Discord itself
+ * only loads it once a screen needs it, which is why they used to appear only after visiting the
+ * settings or a while after start.
+ */
+function loadSvgIndex() {
+	const { atLeast, relative } = withDependencies
+	return lookupModule(
+		withDependencies(
+			atLeast(40, [
+				relative(1),
+				relative(25),
+				relative(27),
+				relative(29),
+				relative(31),
+				relative(33),
+			]),
+		).and(SvgFilter()),
+		Fresh,
+	)[0]
+}
 
 /** react-native-svg as shipped inside Discord: gradients for the rim lighting. */
 export function findSvg(): SvgKit | null {
 	if (svgKit) return svgKit
-	if (svgKit === null && Date.now() - svgMissAt < retryAfter(svgMisses))
+	// Early misses are retried quickly: Discord loads it soon after start.
+	if (
+		svgKit === null &&
+		Date.now() - svgMissAt < Math.min(5000, retryAfter(svgMisses))
+	)
 		return null
 	svgKit = null
 	try {
-		const found = lookupModule(
-			withProps<any>(
-				'Svg',
-				'Path',
-				'Defs',
-				'LinearGradient',
-				'RadialGradient',
-				'Stop',
-			),
-			Fresh,
-		)[0] as any
-		const kit = found?.default?.Svg ? found.default : found
-		if (kit?.Svg && kit.Path && kit.Defs && kit.Stop) svgKit = kit
+		if (!takeSvg(lookupModule(SvgFilter(), Fresh)[0])) takeSvg(loadSvgIndex())
 	} catch {}
+	if (!svgKit) {
+		warmModules()
+		try {
+			takeSvg(lookupModule(SvgFilter(), Fresh)[0])
+		} catch {}
+	}
 	if (!svgKit) {
 		svgMissAt = Date.now()
 		svgMisses++
@@ -458,6 +400,32 @@ export function findSvg(): SvgKit | null {
 }
 
 export const svgStatus = () => (findSvg() ? 'found' : null)
+
+/** Takes the SVG kit the moment Discord loads it, and loads it right away when possible. */
+export function watchSvg() {
+	findSvg()
+	return getModules(SvgFilter(), takeSvg, { max: 1 })
+}
+
+/** The SVG kit, drawing again when it arrives after the first render. */
+export function useSvgKit(): SvgKit | null {
+	const [, setTick] = useState(0)
+	const kit = findSvg()
+	useEffect(() => {
+		if (kit) return
+		const listener = () => setTick(value => value + 1)
+		svgListeners.add(listener)
+		// Also keep looking, in case the finder only sees it after a module loads.
+		const timer = setInterval(() => {
+			if (findSvg()) listener()
+		}, 1000)
+		return () => {
+			svgListeners.delete(listener)
+			clearInterval(timer)
+		}
+	}, [kit])
+	return kit
+}
 
 /** Rounded rectangle with a radius per corner, inset by `inset` px. */
 function cardPath(w: number, h: number, corners: Corners, inset: number) {
@@ -502,7 +470,7 @@ export function TransparentRim({
 	id: string
 }): ReactElement | null {
 	const [size, setSize] = useState({ w: 0, h: 0 })
-	const kit = findSvg()
+	const kit = useSvgKit()
 	const geo = shape?.(size.h) ?? { corners, extra: flush ? 12 : 0 }
 	const radius = { borderRadius: geo.corners[0] }
 	const flat = geo.extra > 0
