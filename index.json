@@ -4,13 +4,6 @@
   "description": "dariussbezy's plugins for Valenced.",
   "plugins": {
     "dariuss.advanced-message-logger": {
-      "name": "Adv. Message Logger",
-      "description": "Keep a local journal of edited and deleted messages, keep them visible in chat and compare edits.",
-      "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
-      "icon": "ChatMarkUnreadIcon",
-      "channels": {
-        "latest": "3.0.0"
-      },
       "versions": {
         "1.0.0-beta": {
           "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/68d6a65906a3ed63858eed9813cf7ddafe7f954d/pool/dariuss.advanced-message-logger@1.0.0-beta.zip",
@@ -88,17 +81,28 @@
             },
             "discord": {}
           }
+        },
+        "3.1.0": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/bf6a69c6d996ad207483a2474b810226e58150d6/pool/dariuss.advanced-message-logger@3.1.0.zip",
+          "sha256": "ee7677ba301ed6187779d627b05a43df364150b509dcdb0d819735bceb6bc9b0",
+          "size": 35701,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {}
+          }
         }
+      },
+      "name": "Adv. Message Logger",
+      "description": "Keep a local journal of edited and deleted messages, keep them visible in chat and compare edits.",
+      "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
+      "icon": "ChatMarkUnreadIcon",
+      "channels": {
+        "latest": "3.1.0"
       }
     },
     "dariuss.ghost-ping-logger": {
-      "name": "Ghost Ping Logger",
-      "description": "Find mentions and replies that were deleted or edited away and get alerted. Requires Adv. Message Logger.",
-      "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
-      "icon": "AtIcon",
-      "channels": {
-        "latest": "2.2.1"
-      },
       "versions": {
         "1.0.0-beta": {
           "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/68d6a65906a3ed63858eed9813cf7ddafe7f954d/pool/dariuss.ghost-ping-logger@1.0.0-beta.zip",
@@ -177,17 +181,31 @@
               "version": ">=2.13.0"
             }
           }
+        },
+        "2.2.2": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/bf6a69c6d996ad207483a2474b810226e58150d6/pool/dariuss.ghost-ping-logger@2.2.2.zip",
+          "sha256": "f1e133da904c4dddc2f61cd2088294a1e4cdd0e4f6f7ea3f7eaa3b8dae1d5b73",
+          "size": 5811,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {},
+            "dariuss.advanced-message-logger": {
+              "version": ">=2.13.0"
+            }
+          }
         }
-      }
-    },
-    "dariuss.jump-to-ping": {
-      "name": "Jump to Ping",
-      "description": "Jump to unread mentions, replies and DMs from a button beside the notifications bell.",
+      },
+      "name": "Ghost Ping Logger",
+      "description": "Find mentions and replies that were deleted or edited away and get alerted. Requires Adv. Message Logger.",
       "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
       "icon": "AtIcon",
       "channels": {
-        "latest": "2.3.0"
-      },
+        "latest": "2.2.2"
+      }
+    },
+    "dariuss.jump-to-ping": {
       "versions": {
         "1.0.0-beta": {
           "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/68d6a65906a3ed63858eed9813cf7ddafe7f954d/pool/dariuss.jump-to-ping@1.0.0-beta.zip",
@@ -320,22 +338,28 @@
             },
             "discord": {}
           }
+        },
+        "2.3.1": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/bf6a69c6d996ad207483a2474b810226e58150d6/pool/dariuss.jump-to-ping@2.3.1.zip",
+          "sha256": "d2eec918526922215cb11517fa5438b83990afe4fbfa5ec29581e5fff6e80a09",
+          "size": 12596,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {}
+          }
         }
+      },
+      "name": "Jump to Ping",
+      "description": "Jump to unread mentions, replies and DMs from a button beside the notifications bell.",
+      "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
+      "icon": "AtIcon",
+      "channels": {
+        "latest": "2.3.1"
       }
     },
     "dariuss.midnight-theme": {
-      "name": "Midnight Mobile",
-      "description": "Midnight for Discord mobile, close to the desktop theme: navy surfaces over the original wallpaper, blue accents, Figtree and the moon logo.",
-      "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
-      "contributors": [
-        "refact0r (original Midnight theme)",
-        "Font Awesome (moon icon)",
-        "Erik Kennedy (Figtree)"
-      ],
-      "icon": "MoonIcon",
-      "channels": {
-        "latest": "3.0.0"
-      },
       "versions": {
         "1.0.0-beta": {
           "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/68d6a65906a3ed63858eed9813cf7ddafe7f954d/pool/dariuss.midnight-theme@1.0.0-beta.zip",
@@ -426,17 +450,37 @@
             },
             "valenced.settings.themes": {}
           }
+        },
+        "3.0.1": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/bf6a69c6d996ad207483a2474b810226e58150d6/pool/dariuss.midnight-theme@3.0.1.zip",
+          "sha256": "16fa89d1598c85730fc197180f6884ee9ffa884aaa9be690a137322942bb4556",
+          "size": 1935793,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {},
+            "valenced.api.themes": {
+              "version": ">=1.0.1 <2"
+            },
+            "valenced.settings.themes": {}
+          }
         }
+      },
+      "name": "Midnight Mobile",
+      "description": "Midnight for Discord mobile, close to the desktop theme: navy surfaces over the original wallpaper, blue accents, Figtree and the moon logo.",
+      "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
+      "icon": "MoonIcon",
+      "contributors": [
+        "refact0r (original Midnight theme)",
+        "Font Awesome (moon icon)",
+        "Erik Kennedy (Figtree)"
+      ],
+      "channels": {
+        "latest": "3.0.1"
       }
     },
     "dariuss.no-tap-mention": {
-      "name": "No Tap Mention",
-      "description": "Disable tapping a message author's name to insert a mention.",
-      "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
-      "icon": "PersonIcon",
-      "channels": {
-        "latest": "2.2.0"
-      },
       "versions": {
         "1.0.0": {
           "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/68d6a65906a3ed63858eed9813cf7ddafe7f954d/pool/dariuss.no-tap-mention@1.0.0.zip",
@@ -481,17 +525,28 @@
             },
             "discord": {}
           }
+        },
+        "2.2.1": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/bf6a69c6d996ad207483a2474b810226e58150d6/pool/dariuss.no-tap-mention@2.2.1.zip",
+          "sha256": "36cdfbcd2f6c15af2731833da86b00745dbd47ba33b2d096e598fc66d278adb1",
+          "size": 4759,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {}
+          }
         }
+      },
+      "name": "No Tap Mention",
+      "description": "Disable tapping a message author's name to insert a mention.",
+      "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
+      "icon": "PersonIcon",
+      "channels": {
+        "latest": "2.2.1"
       }
     },
     "dariuss.quick-translate": {
-      "name": "Quick Translate",
-      "description": "Translate messages and drafts with Google, Microsoft, DeepL or Groq AI.",
-      "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
-      "icon": "LanguageIcon",
-      "channels": {
-        "latest": "2.4.0"
-      },
       "versions": {
         "1.0.0-beta": {
           "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/68d6a65906a3ed63858eed9813cf7ddafe7f954d/pool/dariuss.quick-translate@1.0.0-beta.zip",
@@ -591,17 +646,28 @@
             },
             "discord": {}
           }
+        },
+        "2.4.1": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/bf6a69c6d996ad207483a2474b810226e58150d6/pool/dariuss.quick-translate@2.4.1.zip",
+          "sha256": "0327e6287098eb9c6d276ce0359dc714703c0e02a25196fc4b0929e1411a66f1",
+          "size": 33173,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {}
+          }
         }
+      },
+      "name": "Quick Translate",
+      "description": "Translate messages and drafts with Google, Microsoft, DeepL or Groq AI.",
+      "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
+      "icon": "LanguageIcon",
+      "channels": {
+        "latest": "2.4.1"
       }
     },
     "dariuss.voice-messages-to-text": {
-      "name": "Voice Messages To Text",
-      "description": "Transcribe voice messages below the audio, with a free server or Groq.",
-      "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
-      "icon": "MicrophoneIcon",
-      "channels": {
-        "latest": "2.2.0"
-      },
       "versions": {
         "1.0.0-beta": {
           "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/68d6a65906a3ed63858eed9813cf7ddafe7f954d/pool/dariuss.voice-messages-to-text@1.0.0-beta.zip",
@@ -657,7 +723,25 @@
             },
             "discord": {}
           }
+        },
+        "2.2.1": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/bf6a69c6d996ad207483a2474b810226e58150d6/pool/dariuss.voice-messages-to-text@2.2.1.zip",
+          "sha256": "15de9879a383566af9c9089f0d9785b87cda7bf04a2490db1a86fbdcea7f53bc",
+          "size": 11214,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {}
+          }
         }
+      },
+      "name": "Voice Messages To Text",
+      "description": "Transcribe voice messages below the audio, with a free server or Groq.",
+      "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
+      "icon": "MicrophoneIcon",
+      "channels": {
+        "latest": "2.2.1"
       }
     },
     "dariuss.no-delete-confirmation": {
@@ -683,6 +767,17 @@
             },
             "discord": {}
           }
+        },
+        "1.1.1": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/bf6a69c6d996ad207483a2474b810226e58150d6/pool/dariuss.no-delete-confirmation@1.1.1.zip",
+          "sha256": "7246313906b5480cb435a87da0eb09967f2638afd7ec6482c213a799fe183959",
+          "size": 4786,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {}
+          }
         }
       },
       "name": "No Delete Confirmation",
@@ -690,7 +785,7 @@
       "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
       "icon": "TrashIcon",
       "channels": {
-        "latest": "1.1.0"
+        "latest": "1.1.1"
       }
     },
     "dariuss.message-actions": {
@@ -716,6 +811,17 @@
             },
             "discord": {}
           }
+        },
+        "1.2.0": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/bf6a69c6d996ad207483a2474b810226e58150d6/pool/dariuss.message-actions@1.2.0.zip",
+          "sha256": "c962293110be5a57455f9921898ccba9079c2c161250baa50323aebd4a4b8913",
+          "size": 10144,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {}
+          }
         }
       },
       "name": "Message Actions",
@@ -723,7 +829,7 @@
       "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
       "icon": "SettingsIcon",
       "channels": {
-        "latest": "1.1.0"
+        "latest": "1.2.0"
       }
     },
     "dariuss.custom-quick-reactions": {
@@ -760,6 +866,17 @@
             },
             "discord": {}
           }
+        },
+        "2.1.1": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/bf6a69c6d996ad207483a2474b810226e58150d6/pool/dariuss.custom-quick-reactions@2.1.1.zip",
+          "sha256": "9c1f586ff7a59aded5b9c4c532b377721f02b72c7ae7a7978eb8085b1615b018",
+          "size": 10305,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {}
+          }
         }
       },
       "name": "Custom Quick Reactions",
@@ -767,7 +884,7 @@
       "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
       "icon": "ReactionIcon",
       "channels": {
-        "latest": "2.1.0"
+        "latest": "2.1.1"
       }
     },
     "dariuss.music-controls": {
@@ -892,6 +1009,17 @@
             },
             "discord": {}
           }
+        },
+        "2.3.0": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/bf6a69c6d996ad207483a2474b810226e58150d6/pool/dariuss.music-controls@2.3.0.zip",
+          "sha256": "1b8ffcd13426b8cd7c5bcd7ed77782c90879adcb57cdcda8b17dc53254052cfd",
+          "size": 34902,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {}
+          }
         }
       },
       "name": "Music Controls",
@@ -903,7 +1031,7 @@
         "zaveqo <879393496627306587>"
       ],
       "channels": {
-        "latest": "2.2.1"
+        "latest": "2.3.0"
       }
     },
     "dariuss.performance-monitor": {
@@ -967,6 +1095,21 @@
               "optional": true
             }
           }
+        },
+        "1.4.0": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/bf6a69c6d996ad207483a2474b810226e58150d6/pool/dariuss.performance-monitor@1.4.0.zip",
+          "sha256": "e81ecb7b638c6983d370cf94d56b14b2fe2638f44c8419781033d3c932df093a",
+          "size": 24756,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {},
+            "valenced.api.hidden": {
+              "version": "*",
+              "optional": true
+            }
+          }
         }
       },
       "name": "Performance Monitor",
@@ -974,17 +1117,10 @@
       "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
       "icon": "AnalyticsIcon",
       "channels": {
-        "latest": "1.3.0"
+        "latest": "1.4.0"
       }
     },
     "dariuss.bulk-downloads": {
-      "name": "Bulk Downloads",
-      "description": "Save every attachment, GIF and embedded photo or video of a message at once from its long-press menu.",
-      "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
-      "icon": "DownloadIcon",
-      "channels": {
-        "latest": "1.2.0"
-      },
       "versions": {
         "1.0.0": {
           "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/68d6a65906a3ed63858eed9813cf7ddafe7f954d/pool/dariuss.bulk-downloads@1.0.0.zip",
@@ -1018,17 +1154,28 @@
             },
             "discord": {}
           }
+        },
+        "1.3.0": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/bf6a69c6d996ad207483a2474b810226e58150d6/pool/dariuss.bulk-downloads@1.3.0.zip",
+          "sha256": "c7e14d3037dc637e29894d2d6eb094889770e694f1e66b066be0a45065ad626b",
+          "size": 6717,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {}
+          }
         }
+      },
+      "name": "Bulk Downloads",
+      "description": "Save every attachment, GIF and embedded photo or video of a message at once from its long-press menu.",
+      "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
+      "icon": "DownloadIcon",
+      "channels": {
+        "latest": "1.3.0"
       }
     },
     "dariuss.show-blocked": {
-      "name": "Show Blocked",
-      "description": "Shows messages from blocked and ignored users in servers, threads and group chats as normal messages, without the collapsed group or the Show message tap. Optional in group chats and DMs.",
-      "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
-      "icon": "EyeIcon",
-      "channels": {
-        "latest": "1.1.0"
-      },
       "versions": {
         "1.0.0": {
           "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/b7ebee0f0a19252148be3d59ba9548e398574eac/pool/dariuss.show-blocked@1.0.0.zip",
@@ -1051,7 +1198,25 @@
             },
             "discord": {}
           }
+        },
+        "1.1.1": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/bf6a69c6d996ad207483a2474b810226e58150d6/pool/dariuss.show-blocked@1.1.1.zip",
+          "sha256": "4cf8a2cd0e04406468e018c67a3ef4ab91946b5bf213f828db27a1ff9da7d0e6",
+          "size": 5644,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {}
+          }
         }
+      },
+      "name": "Show Blocked",
+      "description": "Shows messages from blocked and ignored users in servers, threads and group chats as normal messages, without the collapsed group or the Show message tap. Optional in group chats and DMs.",
+      "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
+      "icon": "EyeIcon",
+      "channels": {
+        "latest": "1.1.1"
       }
     },
     "dariuss.transparent-youbar": {
@@ -1088,6 +1253,17 @@
             },
             "discord": {}
           }
+        },
+        "1.2.1": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/bf6a69c6d996ad207483a2474b810226e58150d6/pool/dariuss.transparent-youbar@1.2.1.zip",
+          "sha256": "367c5a32172e29335ae22b155c558c560321d61575abb525fb5511eac2869ff3",
+          "size": 7885,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {}
+          }
         }
       },
       "name": "Transparent YOUBAR",
@@ -1095,7 +1271,7 @@
       "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
       "icon": "PaintPaletteIcon",
       "channels": {
-        "latest": "1.2.0"
+        "latest": "1.2.1"
       }
     },
     "dariuss.no-onboarding-delay": {
@@ -1121,6 +1297,17 @@
             },
             "discord": {}
           }
+        },
+        "1.1.1": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/bf6a69c6d996ad207483a2474b810226e58150d6/pool/dariuss.no-onboarding-delay@1.1.1.zip",
+          "sha256": "83b2ff59134bab32355919627672fbf207b96529a3ebbadfcc7d427b31995840",
+          "size": 4881,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {}
+          }
         }
       },
       "name": "No Onboarding Delay",
@@ -1128,7 +1315,7 @@
       "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
       "icon": "TimerIcon",
       "channels": {
-        "latest": "1.1.0"
+        "latest": "1.1.1"
       }
     },
     "dariuss.better-toasts": {
@@ -1176,6 +1363,17 @@
             },
             "discord": {}
           }
+        },
+        "1.1.2": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/bf6a69c6d996ad207483a2474b810226e58150d6/pool/dariuss.better-toasts@1.1.2.zip",
+          "sha256": "2776d667fefc0d7aded3160ce3a1800418b6e6ff70c8f25153e16dde1ba27a8d",
+          "size": 8295,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {}
+          }
         }
       },
       "name": "Better Toasts",
@@ -1183,7 +1381,7 @@
       "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
       "icon": "BellIcon",
       "channels": {
-        "latest": "1.1.1"
+        "latest": "1.1.2"
       }
     },
     "dariuss.profile-colors-picker": {
@@ -1198,6 +1396,17 @@
             },
             "discord": {}
           }
+        },
+        "1.6.2": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/bf6a69c6d996ad207483a2474b810226e58150d6/pool/dariuss.profile-colors-picker@1.6.2.zip",
+          "sha256": "c5e51c61c28c7126ee299c61ffb7ecf95e694f88ae6a99a749ca5988b9db88a6",
+          "size": 21511,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {}
+          }
         }
       },
       "name": "Profile Colors Picker",
@@ -1205,7 +1414,7 @@
       "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
       "icon": "PaletteIcon",
       "channels": {
-        "latest": "1.6.1"
+        "latest": "1.6.2"
       }
     }
   }
