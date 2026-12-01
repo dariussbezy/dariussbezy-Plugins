@@ -1714,6 +1714,9 @@
       "channels": {
         "latest": "1.6.3"
       }
+    },
+    "dariuss.image-editor": {
+      "versions": {}
     }
   }
 }

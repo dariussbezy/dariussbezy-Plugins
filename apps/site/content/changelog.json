@@ -1,6 +1,19 @@
 [
 	{
 		"date": "2026-12-01",
+		"slug": "2026-12-01-image-editor",
+		"title": "Image Editor: draw on pictures before sending",
+		"new": [
+			{
+				"id": "dariuss.image-editor",
+				"version": "1.0.0",
+				"text": "Tap a picked image in the chat bar, then Edit image. Pen and see-through marker in 9 colors, shapes (arrow, box, circle, line), text with Romanian letters that you can drag around, pixelate to hide names or faces, an eraser for single drawings, undo and redo, and two fingers to zoom. Photos crop and rotate with Discord's cropper; GIFs get their own crop box and stay animated. JPEG, PNG (with transparency) and GIF keep their format, and HEIC photos are turned into JPEG in one tap. Optional: open the editor with a tap and get Discord's menu with a long press."
+			}
+		],
+		"updated": []
+	},
+	{
+		"date": "2026-12-01",
 		"slug": "2026-12-01-midnight-colors",
 		"title": "Midnight in 14 colors",
 		"new": [],
