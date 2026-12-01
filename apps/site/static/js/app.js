@@ -467,6 +467,10 @@ async function openPalette() {
 function shortcuts() {
 	document.addEventListener('click', event => {
 		if (event.target.closest('[data-palette]')) openPalette()
+		// The "More" sheet of the phone tab bar; a tap outside it closes it.
+		const sheet = document.getElementById('more-sheet')
+		if (event.target.closest('[data-more]')) sheet?.showModal()
+		else if (event.target === sheet) sheet.close()
 	})
 	document.addEventListener('keydown', event => {
 		if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {

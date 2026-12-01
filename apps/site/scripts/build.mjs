@@ -45,8 +45,10 @@ for (const group of ['plugins', 'themes']) {
 }
 
 const people = text => {
-	const match = String(text).match(/^([^<(]+?)\s*(?:<(\d+)>)?\s*(?:\((https?:[^\s)]+)[^)]*\))?/)
-	return { name: match?.[1]?.trim() ?? text, url: match?.[3] ?? null }
+	// "name <discord id> (https://link "Label")": the name is everything before < or (.
+	const name = String(text).match(/^\s*([^<(]+)/)?.[1].trim() || String(text)
+	const url = String(text).match(/\((https?:[^\s)]+)/)?.[1] ?? null
+	return { name, url }
 }
 
 const plugins = Object.entries(index.plugins).map(([id, entry]) => {
@@ -176,7 +178,18 @@ ${body}
 	</div>
 	<p class="wrap foot-small">Not affiliated with Discord. Plugin statistics never include your token, messages or keys.</p>
 </footer>
-<nav class="tabbar" aria-label="Main">${tabs}</nav>
+<nav class="tabbar" aria-label="Main">${tabs}<button type="button" data-more aria-haspopup="dialog"${['/changelog', '/status', '/install'].some(h => path.startsWith(h)) ? ' aria-current="page"' : ''}>${icon('sliders')}<span>More</span></button></nav>
+<dialog class="sheet" id="more-sheet" aria-label="More pages">
+	<div class="sheet-handle" aria-hidden="true"></div>
+	<nav class="sheet-links">
+		<a href="/changelog">${icon('history')}<span><b>Changelog</b><small>What changed in each release</small></span></a>
+		<a href="/status">${icon('pulse')}<span><b>Plugin status</b><small>Which plugins work right now</small></span></a>
+		<a href="/install">${icon('download')}<span><b>How to install</b><small>Add the repository in a minute</small></span></a>
+		<a href="/feedback/new">${icon('plus')}<span><b>Post feedback</b><small>A suggestion, a bug or a conflict</small></span></a>
+		<a href="${GITHUB}" target="_blank" rel="noopener">${icon('github')}<span><b>Source code</b><small>On GitHub</small></span></a>
+		<a href="${DISCORD}" target="_blank" rel="noopener">${icon('discord')}<span><b>Discord channel</b><small>Announcements and help</small></span></a>
+	</nav>
+</dialog>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <button class="to-top" type="button" aria-label="Back to the top" hidden>${icon('up')}</button>
 <script type="module" src="/js/app.js"></script>

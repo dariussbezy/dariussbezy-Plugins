@@ -3718,3 +3718,124 @@ a.who:hover,
 		display: none;
 	}
 }
+
+/* ================= phone fixes ================= */
+
+/* Glows, the aurora and the plugin ribbon reach past the screen edge: clip them so the page never
+   scrolls sideways (iOS Safari ignores overflow-x: hidden on body alone). clip keeps the sticky header. */
+html,
+body {
+	overflow-x: clip;
+}
+@supports not (overflow: clip) {
+	html,
+	body {
+		overflow-x: hidden;
+	}
+}
+@media (max-width: 640px) {
+	.menu.notes {
+		position: fixed;
+		left: 12px;
+		right: 12px;
+		top: 64px;
+		width: auto;
+	}
+}
+.plugin-head::before {
+	width: min(520px, 90vw);
+	left: -40px;
+}
+@media (max-width: 899px) {
+	.hero::before {
+		inset: -10% 0 auto 0;
+	}
+	.hero-art::before {
+		right: 0;
+	}
+}
+
+/* phone tab bar: a fifth "More" tab and its sheet */
+.tabbar {
+	grid-template-columns: repeat(5, 1fr);
+}
+.tabbar button {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 3px;
+	padding: 6px 0 4px;
+	border: 0;
+	background: none;
+	color: var(--mute);
+	font: 600 0.72rem var(--font);
+	cursor: pointer;
+}
+.tabbar button .icon {
+	width: 22px;
+	height: 22px;
+}
+.tabbar button[aria-current='page'] {
+	color: var(--ink);
+}
+.tabbar button[aria-current='page'] .icon {
+	color: var(--moon);
+}
+.sheet {
+	margin: auto 0 0;
+	width: 100%;
+	max-width: 100%;
+	border: 0;
+	border-top: 1px solid var(--line-strong);
+	border-radius: 24px 24px 0 0;
+	padding: 8px 12px calc(16px + env(safe-area-inset-bottom));
+	background: var(--glass-solid);
+	color: var(--ink);
+}
+.sheet[open] {
+	animation: sheet-up 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.sheet::backdrop {
+	background: rgba(4, 8, 22, 0.55);
+	backdrop-filter: blur(4px);
+}
+@keyframes sheet-up {
+	from {
+		transform: translateY(100%);
+	}
+}
+.sheet-handle {
+	width: 40px;
+	height: 5px;
+	border-radius: 999px;
+	background: var(--line-strong);
+	margin: 4px auto 12px;
+}
+.sheet-links {
+	display: grid;
+	gap: 4px;
+}
+.sheet-links a {
+	display: flex;
+	gap: 14px;
+	align-items: center;
+	padding: 12px;
+	border-radius: var(--r-md);
+	color: var(--ink);
+	text-decoration: none;
+}
+.sheet-links a:active,
+.sheet-links a:hover {
+	background: var(--glass-strong);
+}
+.sheet-links .icon {
+	width: 22px;
+	height: 22px;
+	color: var(--moon);
+}
+.sheet-links span {
+	display: grid;
+}
+.sheet-links small {
+	color: var(--mute);
+}
