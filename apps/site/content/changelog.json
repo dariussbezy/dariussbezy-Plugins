@@ -13,6 +13,16 @@
 				"id": "dariuss.performance-monitor",
 				"version": "1.4.2",
 				"text": "The battery estimate is removed: Discord does not report a usable battery level on Android or iOS. Adv. Message Logger gets a note that its high use is normal for a message logger, and the Light mode switch has an icon."
+			},
+			{
+				"id": "dariuss.quick-translate",
+				"version": "2.4.3",
+				"text": "Message Actions now finds every Quick Translate button, including Show original message and Copy translation, so they can be moved or hidden without translating a message first."
+			},
+			{
+				"id": "dariuss.voice-messages-to-text",
+				"version": "2.2.3",
+				"text": "Message Actions now finds every button of voice messages, including Show, Copy and Remove transcript and the translation buttons, so they can be moved or hidden without transcribing a message first."
 			}
 		],
 		"all": "The plugins no longer collect statistics: nothing is sent to the developer any more. Unused code was cleaned up."
