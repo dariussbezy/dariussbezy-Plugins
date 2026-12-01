@@ -524,19 +524,31 @@
             },
             "valenced.settings.themes": {}
           }
+        },
+        "3.1.0": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/a87c6cffd6eded57d424406c4d985f93b5a8b048/pool/dariuss.midnight-theme@3.1.0.zip",
+          "sha256": "d2e1dcf8938f273658fb27272238db36ed008a80826477954522f58ed096f7c7",
+          "size": 1933527,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            },
+            "valenced.api.themes": {
+              "version": ">=1.0.1 <2"
+            },
+            "valenced.settings.themes": {}
+          }
         }
       },
       "name": "Midnight Mobile",
       "description": "Midnight for Discord mobile, close to the desktop theme: navy surfaces over the original wallpaper, blue accents, Figtree and the moon logo.",
       "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
       "icon": "MoonIcon",
-      "contributors": [
-        "refact0r (original Midnight theme)",
-        "Font Awesome (moon icon)",
-        "Erik Kennedy (Figtree)"
-      ],
       "channels": {
-        "latest": "3.0.2"
+        "latest": "3.1.0"
       }
     },
     "dariuss.no-tap-mention": {
