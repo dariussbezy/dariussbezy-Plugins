@@ -59,7 +59,7 @@ async function load(append = false) {
 	try {
 		const data = await api(`/api/posts?${q}`)
 		if (mine !== request) return
-		const html = data.posts.map(post => postCard(post, { plugins, voted: data.voted.includes(post.id), ownerId: data.ownerId })).join('')
+		const html = data.posts.map(post => postCard(post, { plugins, voted: data.voted.includes(post.id), ownerId: data.ownerId, people: data.people })).join('')
 		if (append) list.insertAdjacentHTML('beforeend', html)
 		else list.innerHTML = html || `<p class="empty">${emptyText()} <a href="/feedback/new${state.type ? `?type=${state.type}` : ''}">New post</a></p>`
 		more.hidden = !data.more

@@ -58,6 +58,12 @@ const plugins = Object.entries(index.plugins).map(([id, entry]) => {
 		.reverse()
 	let readme = ''
 	if (folder && existsSync(join(folder.dir, 'README.md'))) readme = readFileSync(join(folder.dir, 'README.md'), 'utf8')
+	const shots = folder && existsSync(join(folder.dir, 'screenshots'))
+		? readdirSync(join(folder.dir, 'screenshots'))
+				.filter(f => /\.(png|jpe?g|webp|gif)$/i.test(f))
+				.sort()
+				.map(f => ({ from: join(folder.dir, 'screenshots', f), file: f }))
+		: []
 	return {
 		id,
 		name: entry.name,
@@ -76,6 +82,7 @@ const plugins = Object.entries(index.plugins).map(([id, entry]) => {
 		source: folder ? `${GITHUB}/tree/main/${folder.path}` : GITHUB,
 		authors: [entry.author, ...(folder?.manifest.contributors ?? [])].filter(Boolean).map(people),
 		readme,
+		shots,
 		readmeBase: folder ? `${GITHUB}/blob/main/${folder.path}/` : `${GITHUB}/blob/main/`,
 	}
 })
@@ -92,6 +99,7 @@ const NAV = [
 	{ href: '/roadmap', label: 'Roadmap', icon: 'map' },
 	{ href: '/feedback', label: 'Feedback', icon: 'chat' },
 	{ href: '/changelog', label: 'Changelog', icon: 'history' },
+	{ href: '/status', label: 'Status', icon: 'pulse' },
 ]
 
 const MOON = `<svg class="logo-moon" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dfe7ff"/><stop offset="1" stop-color="#7f9cff"/></linearGradient></defs><path fill="url(#lm)" d="M20.5 3.2A13 13 0 1 0 28.8 22 10.5 10.5 0 0 1 20.5 3.2Z"/><circle cx="25" cy="7" r="1.3" fill="#dfe7ff"/><circle cx="28.5" cy="12.5" r=".8" fill="#dfe7ff" opacity=".7"/></svg>`
@@ -102,7 +110,7 @@ function page({ path, title, description, body, scripts = [], wide = false, body
 	const links = NAV.map(
 		n => `<a href="${n.href}"${active(n.href) ? ' aria-current="page"' : ''}>${n.label}</a>`,
 	).join('')
-	const tabs = NAV.filter(n => n.href !== '/changelog')
+	const tabs = NAV.filter(n => n.href !== '/changelog' && n.href !== '/status')
 		.map(n => `<a href="${n.href}"${active(n.href) ? ' aria-current="page"' : ''}>${icon(n.icon)}<span>${n.label}</span></a>`)
 		.join('')
 	return `<!doctype html>
@@ -137,11 +145,14 @@ function page({ path, title, description, body, scripts = [], wide = false, body
 		<a class="brand" href="/" aria-label="dariussbezy's Plugins, home">${MOON}<span><b>dariussbezy</b><small>plugins for Valenced</small></span></a>
 		<nav class="top-nav" aria-label="Main">${links}</nav>
 		<div class="top-actions">
-			<a class="icon-button" href="${GITHUB}" target="_blank" rel="noopener" aria-label="Source code on GitHub" title="Source code on GitHub">${icon('github')}</a>
+			<button class="search-button" type="button" data-palette aria-label="Search everything" title="Search everything (Ctrl K)">${icon('search')}<span>Search</span><kbd>Ctrl K</kbd></button>
+			<a class="icon-button hide-small" href="${GITHUB}" target="_blank" rel="noopener" aria-label="Source code on GitHub" title="Source code on GitHub">${icon('github')}</a>
 			<button class="icon-button" type="button" data-theme-toggle aria-label="Switch light or dark" title="Switch light or dark">${icon('sun', 'icon-sun')}${icon('moon-ui', 'icon-moon')}</button>
+			<div class="bell" id="bell"></div>
 			<div class="account" id="account"></div>
 		</div>
 	</div>
+	<div class="progress" aria-hidden="true"><i></i></div>
 </header>
 <main id="main" class="${wide ? 'wrap wide' : 'wrap'}">
 ${body}
@@ -155,6 +166,7 @@ ${body}
 			<a href="/roadmap">Roadmap</a>
 			<a href="/feedback">Suggestions and bugs</a>
 			<a href="/changelog">Changelog</a>
+			<a href="/status">Plugin status</a>
 		</nav>
 		<nav aria-label="Elsewhere">
 			<a href="${GITHUB}" target="_blank" rel="noopener">Source code</a>
@@ -166,6 +178,7 @@ ${body}
 </footer>
 <nav class="tabbar" aria-label="Main">${tabs}</nav>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<button class="to-top" type="button" aria-label="Back to the top" hidden>${icon('up')}</button>
 <script type="module" src="/js/app.js"></script>
 ${['motion', ...scripts].map(s => `<script type="module" src="/js/${s}.js"></script>`).join('\n')}
 </body>
@@ -300,6 +313,11 @@ ${
 		: ''
 }
 
+<section class="section" id="home-poll" hidden>
+	<div class="section-head"><h2>Have your say</h2><a class="link" href="/roadmap#polls">All polls</a></div>
+	<div class="polls" data-polls="home"></div>
+</section>
+
 <section class="section ask">
 	<div class="ask-card">
 		<h2>Found a bug, or have an idea?</h2>
@@ -365,10 +383,22 @@ function pluginPage(p) {
 			<span class="fact">${sizeOf(p.size)}</span>
 			<span class="fact">${p.theme ? 'Theme' : 'Plugin'}</span>
 			<span class="fact" data-installs-long="${p.id}" hidden></span>
+			<a class="fact status-chip" href="/status" data-health="${p.id}" hidden></a>
 		</div>
 	</div>
 </header>
+<div class="issues" data-issues="${p.id}"></div>
 ${p.note ? `<p class="note">${icon('info')}<span>${esc(p.note)}</span></p>` : ''}
+${
+	p.shots.length
+		? `<section class="gallery" aria-label="Screenshots">${p.shots
+				.map(
+					(shot, i) =>
+						`<button type="button" class="shot" data-shot="${i}"><img src="/media/${p.slug}/${encodeURIComponent(shot.file)}" alt="${esc(p.name)} screenshot ${i + 1}" loading="lazy"></button>`,
+				)
+				.join('')}</section>`
+		: ''
+}
 <div class="plugin-layout">
 	<article class="prose">${html || `<p>${esc(p.description)}</p>`}</article>
 	<aside class="plugin-side">
@@ -400,6 +430,10 @@ ${
 				.join('')}</ol></section>`
 		: ''
 }
+<section class="section" data-chart="${p.id}" hidden>
+	<div class="section-head"><h2>Active installs</h2><span class="muted small">Last 90 days</span></div>
+	<div class="chart panel"></div>
+</section>
 <section class="section">
 	<div class="section-head"><h2>Feedback about ${esc(p.name)}</h2><a class="link" href="/feedback?plugin=${p.id}">See all</a></div>
 	<div class="post-list" id="plugin-feedback" data-plugin="${p.id}"><p class="muted">Loading…</p></div>
@@ -472,6 +506,7 @@ function releaseArticle(r, single = false) {
 	${r.new?.length ? `<h3>New</h3><ul class="log">${r.new.map(item).join('')}</ul>` : ''}
 	${r.updated?.length ? `<h3>Updated</h3><ul class="log">${r.updated.map(item).join('')}</ul>` : ''}
 	${r.all ? `<h3>All plugins</h3><p>${esc(r.all)}</p>` : ''}
+	<div class="from-community" data-release="${r.date}" hidden><h3>From the community</h3><ul></ul></div>
 </article>`
 }
 
@@ -518,7 +553,7 @@ function changelogPage() {
 	<p class="lede">What changed in each release. Updates install by themselves when <b>Allow updates</b> is on.</p>
 </div>
 <div class="releases">${changelog.map(r => releaseArticle(r)).join('')}</div>`
-	return page({ path: '/changelog', title: 'Changelog', description: 'What changed in each release of the plugins.', body })
+	return page({ path: '/changelog', title: 'Changelog', description: 'What changed in each release of the plugins.', body, scripts: ['release'] })
 }
 
 function releasePage(r) {
@@ -538,6 +573,7 @@ function releasePage(r) {
 		title: `Update of ${longDate(r.date)}: ${r.title}`,
 		description: releaseSummary(r),
 		body,
+		scripts: ['release'],
 	})
 }
 
@@ -568,6 +604,17 @@ function roadmapPage() {
 	<p class="form-error" id="r-error" role="alert" hidden></p>
 	<div class="form-actions"><button class="button primary" type="submit">Add</button><button class="button ghost" type="button" id="add-cancel">Cancel</button></div>
 </form>
+<section class="polls-section" id="polls" hidden>
+	<div class="section-head"><h2>Polls</h2><button class="button sm" type="button" id="poll-toggle" data-owner-only hidden>${icon('plus')}New poll</button></div>
+	<form class="panel poll-form" id="poll-form" hidden>
+		<div class="field"><label for="p-question">Question</label><input id="p-question" maxlength="140" placeholder="Which plugin should I make next?"></div>
+		<div class="field"><label>Options</label><div class="poll-options">${[1, 2, 3, 4, 5, 6].map(n => `<input data-option maxlength="80" placeholder="Option ${n}${n > 2 ? ' (optional)' : ''}">`).join('')}</div></div>
+		<div class="field"><label for="p-days">Closes after</label><select id="p-days"><option value="0">Never, until I close it</option><option value="3">3 days</option><option value="7" selected>7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></div>
+		<p class="form-error" id="p-error" role="alert" hidden></p>
+		<div class="form-actions"><button class="button primary" type="submit">Start the poll</button><button class="button ghost" type="button" id="poll-cancel">Cancel</button></div>
+	</form>
+	<div class="polls" data-polls="all"></div>
+</section>
 <div class="board" id="board">
 	${columns
 		.map(
@@ -680,6 +727,47 @@ function adminPage() {
 	return page({ path: '/admin', title: 'Owner', description: 'Owner tools.', body, scripts: ['admin'], wide: true })
 }
 
+function statusPage() {
+	const body = `
+<div class="page-head row-head">
+	<div>
+		<h1>Plugin status</h1>
+		<p class="lede" id="status-summary">How every plugin is doing, from the errors plugins report and the known issues.</p>
+	</div>
+	<button class="button primary" type="button" id="issue-toggle" data-owner-only hidden>${icon('plus')}Add a known issue</button>
+</div>
+<form class="panel issue-form" id="issue-form" hidden>
+	<div class="grid-fields">
+		<div class="field"><label for="i-plugin">Plugin</label><select id="i-plugin">${plugins.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></div>
+		<div class="field"><label for="i-severity">How bad</label><select id="i-severity"><option value="warn">Partly broken</option><option value="bad">Not working</option><option value="info">Just so you know</option></select></div>
+	</div>
+	<div class="field"><label for="i-text">What is wrong</label><input id="i-text" maxlength="300" placeholder="For example: the player does not show on Discord 261. A fix is in testing."></div>
+	<div class="field"><label for="i-post">Feedback post number (optional)</label><input id="i-post" inputmode="numeric" placeholder="For example 12"></div>
+	<p class="form-error" id="i-error" role="alert" hidden></p>
+	<div class="form-actions"><button class="button primary" type="submit">Add the issue</button><button class="button ghost" type="button" id="issue-cancel">Cancel</button></div>
+</form>
+<div class="status-list" id="status-list">
+	${plugins
+		.map(
+			p => `<a class="status-row" href="/plugins/${p.slug}" data-status-row="${p.id}">
+		${tile(p, 'sm')}
+		<span class="status-name"><b>${esc(p.name)}</b><span class="ver">${esc(p.version)}</span></span>
+		<svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"></svg>
+		<span class="status-installs muted small"></span>
+		<span class="status-state" data-state><span class="dot"></span><span>Checking</span></span>
+	</a>`,
+		)
+		.join('')}
+</div>
+<p class="muted small status-note">A plugin turns yellow or red when several people hit an error on its latest version in the last 3 days, or when there is a known issue. Errors never include names, messages or tokens.</p>`
+	return page({ path: '/status', title: 'Plugin status', description: 'How every plugin is doing right now, with known issues.', body, scripts: ['status'] })
+}
+
+function personShell() {
+	const body = `<div id="person"><div class="skeleton tall"></div></div>`
+	return page({ path: '/u/person', title: 'Profile', description: 'Posts and badges.', body, scripts: ['person'] })
+}
+
 function notFoundPage() {
 	const body = `
 <div class="lost">
@@ -716,6 +804,20 @@ write('feedback/new.html', composePage())
 write('thread.html', threadPage())
 write('admin.html', adminPage())
 write('404.html', notFoundPage())
+write('status.html', statusPage())
+write('person.html', personShell())
+for (const p of plugins) for (const shot of p.shots) cpSync(shot.from, join(out, 'media', p.slug, shot.file))
+// Releases for the search box and the "released in" links.
+write(
+	'data/changelog.json',
+	JSON.stringify(
+		changelog.map(r => ({
+			date: r.date,
+			title: r.title,
+			items: [...(r.new ?? []), ...(r.updated ?? [])].map(i => ({ id: i.id, version: i.version })),
+		})),
+	),
+)
 
 // The catalog the API and the pages use (names, versions, categories), without the READMEs.
 write(

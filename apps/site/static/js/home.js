@@ -16,3 +16,12 @@ if (data && line) {
 		parts.forEach(([n], i) => countUp(numbers[i], n))
 	}
 }
+
+// The newest open poll, when there is one.
+import('./polls.js').then(({ mountPolls }) =>
+	mountPolls({
+		onEmpty: (_, empty) => {
+			document.getElementById('home-poll').hidden = empty
+		},
+	}),
+)

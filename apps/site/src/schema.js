@@ -78,6 +78,73 @@ export const SCHEMA = [
 	END`,
 ]
 
+/** Tables added after the first version. */
+SCHEMA.push(
+	// People who get a notification when a post gets a comment or a new status.
+	`CREATE TABLE IF NOT EXISTS site_follows (post_id INTEGER NOT NULL, user_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (post_id, user_id))`,
+	`CREATE TABLE IF NOT EXISTS site_notifications (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		user_id TEXT NOT NULL,
+		post_id INTEGER,
+		comment_id INTEGER,
+		kind TEXT NOT NULL,
+		actor_name TEXT,
+		actor_avatar TEXT,
+		title TEXT,
+		text TEXT,
+		read INTEGER NOT NULL DEFAULT 0,
+		created_at INTEGER NOT NULL
+	)`,
+	`CREATE INDEX IF NOT EXISTS site_notifications_user ON site_notifications (user_id, id)`,
+	`CREATE INDEX IF NOT EXISTS site_notifications_unread ON site_notifications (user_id, read)`,
+	`CREATE TABLE IF NOT EXISTS site_reactions (
+		comment_id INTEGER NOT NULL,
+		user_id TEXT NOT NULL,
+		emoji TEXT NOT NULL,
+		post_id INTEGER NOT NULL,
+		at INTEGER NOT NULL,
+		PRIMARY KEY (comment_id, user_id, emoji)
+	)`,
+	`CREATE INDEX IF NOT EXISTS site_reactions_post ON site_reactions (post_id)`,
+	// Banners the owner puts on a plugin, like "broken on Discord 261, fix in testing".
+	`CREATE TABLE IF NOT EXISTS site_issues (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		plugin TEXT NOT NULL,
+		text TEXT NOT NULL,
+		severity TEXT NOT NULL,
+		post_id INTEGER,
+		active INTEGER NOT NULL DEFAULT 1,
+		created_at INTEGER NOT NULL
+	)`,
+	`CREATE TABLE IF NOT EXISTS site_polls (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		question TEXT NOT NULL,
+		options TEXT NOT NULL,
+		total INTEGER NOT NULL DEFAULT 0,
+		closed INTEGER NOT NULL DEFAULT 0,
+		closes_at INTEGER,
+		created_at INTEGER NOT NULL
+	)`,
+	`CREATE TABLE IF NOT EXISTS site_poll_votes (poll_id INTEGER NOT NULL, user_id TEXT NOT NULL, choice INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (poll_id, user_id))`,
+	`CREATE TABLE IF NOT EXISTS site_poll_counts (poll_id INTEGER NOT NULL, choice INTEGER NOT NULL, votes INTEGER NOT NULL, PRIMARY KEY (poll_id, choice))`,
+)
+
+/** Columns added after the first version, per table. */
+export const COLUMNS = {
+	site_posts: { released_in: 'TEXT', credited: 'INTEGER NOT NULL DEFAULT 0' },
+	site_comments: { edited_at: 'INTEGER', reply_to: 'INTEGER', reply_name: 'TEXT', reply_excerpt: 'TEXT' },
+	site_users: {
+		shipped: 'INTEGER NOT NULL DEFAULT 0',
+		confirmed: 'INTEGER NOT NULL DEFAULT 0',
+		comments: 'INTEGER NOT NULL DEFAULT 0',
+	},
+}
+
+/** Indexes on columns added later, created once the columns exist. */
+export const LATE_INDEXES = [`CREATE INDEX IF NOT EXISTS site_posts_released ON site_posts (released_in)`]
+
+export const REACTIONS = ['👍', '❤️', '😂', '🎉', '👀', '🙏']
+
 export const TYPES = ['suggestion', 'bug', 'conflict']
 
 export const STATUSES = {

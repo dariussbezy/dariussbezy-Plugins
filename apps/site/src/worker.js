@@ -10,7 +10,7 @@
 //   OWNER_ID               variable, the owner's Discord user id (moderation and statistics)
 //   DISCORD_WEBHOOK        optional secret, a channel webhook that gets every new post
 
-import { ROADMAP, SCHEMA, STATUSES, TYPES } from './schema.js'
+import { COLUMNS, LATE_INDEXES, REACTIONS, ROADMAP, SCHEMA, STATUSES, TYPES } from './schema.js'
 import * as stats from './stats.js'
 
 const DAY = 86400000
@@ -76,6 +76,13 @@ let ready = false
 async function setup(env) {
 	if (ready) return
 	await env.DB.batch(SCHEMA.map(sql => env.DB.prepare(sql)))
+	for (const [table, columns] of Object.entries(COLUMNS)) {
+		const { results } = await env.DB.prepare(`PRAGMA table_info(${table})`).all()
+		const have = new Set(results.map(column => column.name))
+		for (const [name, type] of Object.entries(columns))
+			if (!have.has(name)) await env.DB.prepare(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`).run()
+	}
+	await env.DB.batch(LATE_INDEXES.map(sql => env.DB.prepare(sql)))
 	ready = true
 }
 
@@ -332,6 +339,7 @@ async function listPosts(request, url, env) {
 	else if (status === 'closed') where.push(`p.status IN ('done','declined','duplicate','wontfix','cantrepro')`)
 	else if (status) where.push(`p.status = ${bind(status)}`)
 	if (params.get('mine') === '1' && user) where.push(`p.author_id = ${bind(user.id)}`)
+	if (/^\d{5,24}$/.test(params.get('author') ?? '')) where.push(`p.author_id = ${bind(params.get('author'))}`)
 	const query = ftsQuery(params.get('q') ?? '')
 	const order =
 		sort === 'new' ? 'p.pinned DESC, p.id DESC' : sort === 'active' ? 'p.pinned DESC, p.activity_at DESC' : 'p.pinned DESC, p.score DESC, p.id DESC'
@@ -343,7 +351,13 @@ async function listPosts(request, url, env) {
 		.bind(...binds)
 		.all()
 	const posts = results.slice(0, PAGE).map(shape)
-	return json({ posts, more: results.length > PAGE, voted: await votesOf(env, user, posts.map(p => p.id)), ownerId: env.OWNER_ID })
+	return json({
+		posts,
+		more: results.length > PAGE,
+		voted: await votesOf(env, user, posts.map(p => p.id)),
+		people: await peopleOf(env, posts.map(p => p.author_id)),
+		ownerId: env.OWNER_ID,
+	})
 }
 
 async function similar(url, env) {
@@ -362,20 +376,29 @@ async function getPost(request, env, id) {
 	const user = await viewer(request, env)
 	const post = shape(await env.DB.prepare('SELECT * FROM site_posts WHERE id = ?1').bind(id).first())
 	if (!post || (post.hidden && !user?.owner && post.author_id !== user?.id)) return fail('This post does not exist or was removed.', 404)
-	const { results: comments } = await env.DB.prepare(
-		`SELECT id, author_id, author_name, author_avatar, body, kind, answer, hidden, created_at FROM site_comments
-		WHERE post_id = ?1 ${user?.owner ? '' : 'AND hidden = 0'} ORDER BY id LIMIT 500`,
-	)
-		.bind(id)
-		.all()
+	const [{ results: comments }, { results: reactions }] = await env.DB.batch([
+		env.DB.prepare(
+			`SELECT id, author_id, author_name, author_avatar, body, kind, answer, hidden, created_at, edited_at, reply_to,
+			reply_name, reply_excerpt FROM site_comments WHERE post_id = ?1 ${user?.owner ? '' : 'AND hidden = 0'} ORDER BY id LIMIT 500`,
+		).bind(id),
+		env.DB.prepare(
+			'SELECT comment_id, emoji, COUNT(*) AS n, SUM(user_id = ?2) AS mine FROM site_reactions WHERE post_id = ?1 GROUP BY comment_id, emoji',
+		).bind(id, user?.id ?? ''),
+	])
 	let duplicate = null
 	if (post.duplicate_of)
 		duplicate = await env.DB.prepare('SELECT id, title, status FROM site_posts WHERE id = ?1').bind(post.duplicate_of).first()
+	const following = user
+		? !!(await env.DB.prepare('SELECT 1 FROM site_follows WHERE post_id = ?1 AND user_id = ?2').bind(id, user.id).first())
+		: false
 	return json({
 		post,
 		comments,
+		reactions,
 		duplicate,
+		following,
 		voted: (await votesOf(env, user, [post.id])).length > 0,
+		people: await peopleOf(env, [post.author_id, ...comments.map(c => c.author_id)]),
 		ownerId: env.OWNER_ID,
 	})
 }
@@ -447,6 +470,7 @@ async function createPost(request, url, env, context) {
 	await env.DB.batch([
 		env.DB.prepare('INSERT OR IGNORE INTO site_votes (post_id, user_id, at) VALUES (?1, ?2, ?3)').bind(created.id, user.id, now),
 		env.DB.prepare('UPDATE site_users SET posts = posts + 1 WHERE id = ?1').bind(user.id),
+		env.DB.prepare('INSERT OR IGNORE INTO site_follows (post_id, user_id, at) VALUES (?1, ?2, ?3)').bind(created.id, user.id, now),
 	])
 	if (env.DISCORD_WEBHOOK) context.waitUntil(notify(env, url.origin, { id: created.id, type, title, text, plugin, user, known }))
 	return json({ id: created.id }, 201)
@@ -499,18 +523,37 @@ async function comment(request, env, id) {
 	const input = await body(request)
 	const text = clean(input.body, 4000)
 	if (text.length < 2) throw new HttpError('Write a comment first.')
-	const post = await env.DB.prepare('SELECT id, hidden, locked FROM site_posts WHERE id = ?1').bind(id).first()
+	const post = await env.DB.prepare('SELECT id, title, hidden, locked FROM site_posts WHERE id = ?1').bind(id).first()
 	if (!post || (post.hidden && !user.owner)) return fail('This post does not exist or was removed.', 404)
 	if (post.locked && !user.owner) throw new HttpError('Comments are closed on this post.', 403)
 	await rateLimit(env, user, 'site_comments', 20, 80)
+	let replied = null
+	if (input.reply_to)
+		replied = await env.DB.prepare(
+			"SELECT id, author_id, author_name, body FROM site_comments WHERE id = ?1 AND post_id = ?2 AND kind = 'comment'",
+		)
+			.bind(Number(input.reply_to), id)
+			.first()
 	const now = Date.now()
 	const row = await env.DB.prepare(
-		`INSERT INTO site_comments (post_id, author_id, author_name, author_avatar, body, created_at)
-		VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id, author_id, author_name, author_avatar, body, kind, answer, hidden, created_at`,
+		`INSERT INTO site_comments (post_id, author_id, author_name, author_avatar, body, created_at, reply_to, reply_name, reply_excerpt)
+		VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) RETURNING id, author_id, author_name, author_avatar, body, kind, answer, hidden,
+		created_at, edited_at, reply_to, reply_name, reply_excerpt`,
 	)
-		.bind(id, user.id, user.name, user.avatar, text, now)
+		.bind(id, user.id, user.name, user.avatar, text, now, replied?.id ?? null, replied?.author_name ?? null, replied ? replied.body.slice(0, 140) : null)
 		.first()
-	await env.DB.prepare('UPDATE site_posts SET comments = comments + 1, activity_at = ?2 WHERE id = ?1').bind(id, now).run()
+	await env.DB.batch([
+		env.DB.prepare('UPDATE site_posts SET comments = comments + 1, activity_at = ?2 WHERE id = ?1').bind(id, now),
+		env.DB.prepare('UPDATE site_users SET comments = comments + 1 WHERE id = ?1').bind(user.id),
+		env.DB.prepare('INSERT OR IGNORE INTO site_follows (post_id, user_id, at) VALUES (?1, ?2, ?3)').bind(id, user.id, now),
+	])
+	await notifyPost(env, post, user, {
+		kind: 'comment',
+		commentId: row.id,
+		text: text.slice(0, 160),
+		extra: replied ? [replied.author_id] : [],
+		replyTo: replied?.author_id,
+	})
 	return json({ comment: row }, 201)
 }
 
@@ -567,9 +610,23 @@ async function editPost(request, env, id) {
 			}
 		}
 	}
+	let newStatus = null
+	if (user.owner) {
+		if (input.released_in !== undefined) set('released_in', clean(input.released_in, 24) || null)
+		if (input.status != null && input.status !== post.status) newStatus = input.status
+		// The author gets credit (a badge) once, when their idea ships or their bug is confirmed.
+		const creditable =
+			post.type === 'suggestion' ? newStatus === 'done' : ['confirmed', 'progress', 'testing', 'done'].includes(newStatus)
+		if (creditable && !post.credited && post.author_id !== env.OWNER_ID) {
+			const column = post.type === 'suggestion' ? 'shipped' : 'confirmed'
+			set('credited', 1)
+			statements.push(env.DB.prepare(`UPDATE site_users SET ${column} = ${column} + 1 WHERE id = ?1`).bind(post.author_id))
+		}
+	}
 	if (!sets.length) return json({ ok: true })
 	set('updated_at', now)
 	await env.DB.batch([env.DB.prepare(`UPDATE site_posts SET ${sets.join(', ')} WHERE id = ?1`).bind(...binds), ...statements])
+	if (newStatus) await notifyPost(env, post, user, { kind: 'status', text: newStatus, extra: [post.author_id] })
 	return getPost(request, env, id)
 }
 
@@ -599,6 +656,16 @@ async function editComment(request, env, id, remove) {
 		return json({ ok: true })
 	}
 	const input = await body(request)
+	if (input.body != null) {
+		if (row.author_id !== user.id && !user.owner) throw new HttpError('You can only change your own comments.', 403)
+		if (row.kind !== 'comment') throw new HttpError('This line cannot be edited.')
+		const text = clean(input.body, 4000)
+		if (text.length < 2) throw new HttpError('Write a comment first.')
+		const changed = await env.DB.prepare('UPDATE site_comments SET body = ?2, edited_at = ?3 WHERE id = ?1 RETURNING id, body, edited_at')
+			.bind(id, text, Date.now())
+			.first()
+		return json({ comment: changed })
+	}
 	if (input.answer != null) {
 		if (!user.owner) throw new HttpError('Only the owner can mark the answer.', 403)
 		await env.DB.batch([
@@ -611,6 +678,297 @@ async function editComment(request, env, id, remove) {
 		await env.DB.prepare('UPDATE site_comments SET hidden = ?2 WHERE id = ?1').bind(id, input.hidden ? 1 : 0).run()
 	}
 	return json({ ok: true })
+}
+
+/* ---------- people, badges, follows, notifications ---------- */
+
+/** Joined before this date: the Early supporter badge. */
+const EARLY_UNTIL = Date.UTC(2027, 2, 1)
+
+function badgesOf(user, env) {
+	const badges = []
+	if (user.id === env.OWNER_ID) badges.push('owner')
+	if (user.shipped > 0) badges.push('idea')
+	if (user.confirmed > 0) badges.push('hunter')
+	if ((user.posts ?? 0) + (user.comments ?? 0) >= 10) badges.push('regular')
+	if (user.created_at < EARLY_UNTIL) badges.push('early')
+	return badges
+}
+
+/** Badges of the authors on a page, read in one query. */
+async function peopleOf(env, ids) {
+	const unique = [...new Set(ids.filter(Boolean))].slice(0, 90)
+	if (!unique.length) return {}
+	const marks = unique.map((_, i) => `?${i + 1}`).join(',')
+	const { results } = await env.DB.prepare(
+		`SELECT id, created_at, posts, comments, shipped, confirmed FROM site_users WHERE id IN (${marks})`,
+	)
+		.bind(...unique)
+		.all()
+	return Object.fromEntries(results.map(u => [u.id, { badges: badgesOf(u, env) }]))
+}
+
+async function profile(env, id) {
+	const user = await env.DB.prepare(
+		'SELECT id, name, avatar, created_at, posts, comments, shipped, confirmed FROM site_users WHERE id = ?1',
+	)
+		.bind(id)
+		.first()
+	if (!user) return fail('This person has not posted here.', 404)
+	const { results: posts } = await env.DB.prepare(
+		`SELECT ${LIST_COLUMNS} FROM site_posts WHERE author_id = ?1 AND hidden = 0 ORDER BY id DESC LIMIT 30`,
+	)
+		.bind(id)
+		.all()
+	return json({ user: { ...user, badges: badgesOf(user, env) }, posts: posts.map(shape), ownerId: env.OWNER_ID })
+}
+
+async function follow(request, env, id) {
+	const user = await writer(request, env)
+	const input = await body(request)
+	if (input.on)
+		await env.DB.prepare('INSERT OR IGNORE INTO site_follows (post_id, user_id, at) VALUES (?1, ?2, ?3)')
+			.bind(id, user.id, Date.now())
+			.run()
+	else await env.DB.prepare('DELETE FROM site_follows WHERE post_id = ?1 AND user_id = ?2').bind(id, user.id).run()
+	return json({ following: !!input.on })
+}
+
+/** Tells everyone following a post (and anyone in `extra`) what happened, except the person who did it. */
+async function notifyPost(env, post, actor, { kind, text, commentId = null, extra = [], replyTo = null }) {
+	const { results } = await env.DB.prepare('SELECT user_id FROM site_follows WHERE post_id = ?1 LIMIT 200').bind(post.id).all()
+	const people = new Set([...results.map(r => r.user_id), ...extra.filter(Boolean)])
+	people.delete(actor.id)
+	if (!people.size) return
+	const now = Date.now()
+	await env.DB.batch(
+		[...people].map(userId =>
+			env.DB.prepare(
+				`INSERT INTO site_notifications (user_id, post_id, comment_id, kind, actor_name, actor_avatar, title, text, created_at)
+				VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
+			).bind(userId, post.id, commentId, userId === replyTo ? 'reply' : kind, actor.name, actor.avatar, post.title, text, now),
+		),
+	)
+}
+
+async function notifications(request, env) {
+	const user = await viewer(request, env)
+	if (!user) return json({ unread: 0, items: [] })
+	const [unread, items] = await env.DB.batch([
+		env.DB.prepare('SELECT COUNT(*) AS n FROM site_notifications WHERE user_id = ?1 AND read = 0').bind(user.id),
+		env.DB.prepare(
+			`SELECT id, post_id, comment_id, kind, actor_name, actor_avatar, title, text, read, created_at FROM site_notifications
+			WHERE user_id = ?1 ORDER BY id DESC LIMIT 30`,
+		).bind(user.id),
+	])
+	return json({ unread: unread.results[0]?.n ?? 0, items: items.results })
+}
+
+async function markRead(request, env) {
+	const user = await viewer(request, env)
+	if (!user) throw new HttpError('Sign in with Discord first.', 401)
+	const input = await body(request)
+	if (input.id)
+		await env.DB.prepare('UPDATE site_notifications SET read = 1 WHERE id = ?1 AND user_id = ?2').bind(Number(input.id), user.id).run()
+	else await env.DB.prepare('UPDATE site_notifications SET read = 1 WHERE user_id = ?1 AND read = 0').bind(user.id).run()
+	// Read notifications older than 60 days go, so the table stays small.
+	await env.DB.prepare('DELETE FROM site_notifications WHERE user_id = ?1 AND read = 1 AND created_at < ?2')
+		.bind(user.id, Date.now() - 60 * DAY)
+		.run()
+	return json({ ok: true })
+}
+
+async function react(request, env, id) {
+	const user = await writer(request, env)
+	const input = await body(request)
+	if (!REACTIONS.includes(input.emoji)) throw new HttpError('Choose one of the reactions.')
+	const row = await env.DB.prepare("SELECT post_id FROM site_comments WHERE id = ?1 AND kind = 'comment'").bind(id).first()
+	if (!row) return fail('This comment does not exist.', 404)
+	if (input.on)
+		await env.DB.prepare('INSERT OR IGNORE INTO site_reactions (comment_id, user_id, emoji, post_id, at) VALUES (?1, ?2, ?3, ?4, ?5)')
+			.bind(id, user.id, input.emoji, row.post_id, Date.now())
+			.run()
+	else
+		await env.DB.prepare('DELETE FROM site_reactions WHERE comment_id = ?1 AND user_id = ?2 AND emoji = ?3')
+			.bind(id, user.id, input.emoji)
+			.run()
+	const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM site_reactions WHERE comment_id = ?1 AND emoji = ?2')
+		.bind(id, input.emoji)
+		.first()
+	return json({ n: count.n, mine: !!input.on })
+}
+
+/* ---------- known issues, plugin health, install history ---------- */
+
+const SEVERITIES = ['info', 'warn', 'bad']
+
+async function issues(env) {
+	const { results } = await env.DB.prepare(
+		'SELECT id, plugin, text, severity, post_id, created_at FROM site_issues WHERE active = 1 ORDER BY id DESC LIMIT 100',
+	).all()
+	return json({ issues: results })
+}
+
+async function addIssue(request, url, env) {
+	const input = await body(request)
+	const known = await plugins(env, url.origin)
+	if (!known.has(input.plugin)) throw new HttpError('Choose one of the plugins.')
+	const text = clean(input.text, 300)
+	if (text.length < 4) throw new HttpError('Write what is wrong.')
+	const severity = SEVERITIES.includes(input.severity) ? input.severity : 'warn'
+	await env.DB.prepare('INSERT INTO site_issues (plugin, text, severity, post_id, created_at) VALUES (?1, ?2, ?3, ?4, ?5)')
+		.bind(input.plugin, text, severity, Number(input.post_id) || null, Date.now())
+		.run()
+	return issues(env)
+}
+
+/**
+ * Each plugin's health: how many people use it, and how many of them hit an error on the latest
+ * version in the last 3 days (from the statistics, without names). Known issues can make it worse.
+ */
+async function health(url, env) {
+	const known = await plugins(env, url.origin)
+	const out = {}
+	for (const [id] of known) out[id] = { status: 'ok', installs: 0, errorUsers: 0 }
+	try {
+		const day = new Date(Date.now() - DAY).toISOString().slice(0, 10)
+		const [installs, errors] = await env.DB.batch([
+			env.DB.prepare('SELECT plugin, MAX(users) AS users FROM daily_totals WHERE day >= ?1 GROUP BY plugin').bind(day),
+			env.DB.prepare(
+				'SELECT plugin, version, COUNT(DISTINCT user_id) AS users FROM errors WHERE last_at > ?1 GROUP BY plugin, version',
+			).bind(Date.now() - 3 * DAY),
+		])
+		for (const row of installs.results) if (out[row.plugin]) out[row.plugin].installs = row.users
+		for (const row of errors.results)
+			if (out[row.plugin] && row.version === known.get(row.plugin).version) out[row.plugin].errorUsers = row.users
+	} catch {
+		// No statistics tables yet: every plugin shows as working.
+	}
+	for (const entry of Object.values(out)) {
+		const share = entry.installs ? entry.errorUsers / entry.installs : 0
+		entry.status = entry.errorUsers >= 3 && share > 0.2 ? 'bad' : entry.errorUsers >= 2 && share > 0.05 ? 'warn' : 'ok'
+	}
+	const { results } = await env.DB.prepare('SELECT plugin, severity FROM site_issues WHERE active = 1').all()
+	const rank = { ok: 0, info: 0, warn: 1, bad: 2 }
+	for (const issue of results) {
+		const entry = out[issue.plugin]
+		if (entry && rank[issue.severity] > rank[entry.status]) entry.status = issue.severity
+	}
+	return json({ plugins: out, updated: Date.now() })
+}
+
+/** Active installs per day and plugin, last 90 days. Only totals, never people. */
+async function history(env) {
+	const days = []
+	for (let i = 89; i >= 0; i--) days.push(new Date(Date.now() - i * DAY).toISOString().slice(0, 10))
+	const series = {}
+	try {
+		const { results } = await env.DB.prepare('SELECT day, plugin, users FROM daily_totals WHERE day >= ?1').bind(days[0]).all()
+		const index = new Map(days.map((d, i) => [d, i]))
+		for (const row of results) {
+			if (!index.has(row.day)) continue
+			series[row.plugin] ??= new Array(days.length).fill(0)
+			series[row.plugin][index.get(row.day)] = row.users
+		}
+	} catch {
+		// No statistics tables yet.
+	}
+	return json({ days, series })
+}
+
+/* ---------- polls ---------- */
+
+async function polls(request, env) {
+	const user = await viewer(request, env)
+	const now = Date.now()
+	const { results } = await env.DB.prepare('SELECT * FROM site_polls ORDER BY id DESC LIMIT 12').all()
+	const list = results.map(p => ({ ...p, options: JSON.parse(p.options), open: !p.closed && (!p.closes_at || p.closes_at > now) }))
+	const shown = [...list.filter(p => p.open), ...list.filter(p => !p.open).slice(0, 4)]
+	if (!shown.length) return json({ polls: [] })
+	const ids = shown.map(p => p.id)
+	const marks = ids.map((_, i) => `?${i + 1}`).join(',')
+	const [counts, mine] = await env.DB.batch([
+		env.DB.prepare(`SELECT poll_id, choice, votes FROM site_poll_counts WHERE poll_id IN (${marks})`).bind(...ids),
+		env.DB.prepare(`SELECT poll_id, choice FROM site_poll_votes WHERE user_id = ?${ids.length + 1} AND poll_id IN (${marks})`).bind(
+			...ids,
+			user?.id ?? '',
+		),
+	])
+	for (const poll of shown) {
+		poll.votes = poll.options.map((_, i) => counts.results.find(c => c.poll_id === poll.id && c.choice === i)?.votes ?? 0)
+		poll.mine = mine.results.find(m => m.poll_id === poll.id)?.choice ?? null
+	}
+	return json({ polls: shown })
+}
+
+async function createPoll(request, env) {
+	const input = await body(request)
+	const question = clean(input.question, 140)
+	const options = (Array.isArray(input.options) ? input.options : [])
+		.map(o => clean(o, 80))
+		.filter(Boolean)
+		.slice(0, 6)
+	if (question.length < 5) throw new HttpError('Write the question.')
+	if (options.length < 2) throw new HttpError('Give at least 2 options.')
+	const days = Math.max(0, Math.min(60, Number(input.days) || 0))
+	const now = Date.now()
+	await env.DB.prepare('INSERT INTO site_polls (question, options, closes_at, created_at) VALUES (?1, ?2, ?3, ?4)')
+		.bind(question, JSON.stringify(options), days ? now + days * DAY : null, now)
+		.run()
+	return polls(request, env)
+}
+
+async function editPoll(request, env, id, remove) {
+	if (remove) {
+		await env.DB.batch(
+			['site_poll_votes', 'site_poll_counts'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE poll_id = ?1`).bind(id)).concat(
+				env.DB.prepare('DELETE FROM site_polls WHERE id = ?1').bind(id),
+			),
+		)
+		return polls(request, env)
+	}
+	const input = await body(request)
+	if (input.closed != null) await env.DB.prepare('UPDATE site_polls SET closed = ?2 WHERE id = ?1').bind(id, input.closed ? 1 : 0).run()
+	return polls(request, env)
+}
+
+async function votePoll(request, env, id) {
+	const user = await writer(request, env)
+	const input = await body(request)
+	const poll = await env.DB.prepare('SELECT * FROM site_polls WHERE id = ?1').bind(id).first()
+	if (!poll) return fail('This poll does not exist.', 404)
+	if (poll.closed || (poll.closes_at && poll.closes_at < Date.now())) throw new HttpError('This poll is closed.')
+	const choice = Number(input.choice)
+	if (!Number.isInteger(choice) || choice < 0 || choice >= JSON.parse(poll.options).length)
+		throw new HttpError('Choose one of the options.')
+	const before = await env.DB.prepare('SELECT choice FROM site_poll_votes WHERE poll_id = ?1 AND user_id = ?2').bind(id, user.id).first()
+	const statements = []
+	if (before)
+		statements.push(
+			env.DB.prepare('UPDATE site_poll_counts SET votes = votes - 1 WHERE poll_id = ?1 AND choice = ?2').bind(id, before.choice),
+			env.DB.prepare('DELETE FROM site_poll_votes WHERE poll_id = ?1 AND user_id = ?2').bind(id, user.id),
+			env.DB.prepare('UPDATE site_polls SET total = total - 1 WHERE id = ?1').bind(id),
+		)
+	// Tapping your own choice again takes the vote back.
+	if (before?.choice !== choice)
+		statements.push(
+			env.DB.prepare('INSERT INTO site_poll_votes (poll_id, user_id, choice, at) VALUES (?1, ?2, ?3, ?4)').bind(id, user.id, choice, Date.now()),
+			env.DB.prepare(
+				'INSERT INTO site_poll_counts (poll_id, choice, votes) VALUES (?1, ?2, 1) ON CONFLICT(poll_id, choice) DO UPDATE SET votes = votes + 1',
+			).bind(id, choice),
+			env.DB.prepare('UPDATE site_polls SET total = total + 1 WHERE id = ?1').bind(id),
+		)
+	await env.DB.batch(statements)
+	return polls(request, env)
+}
+
+/** Posts the owner marked as released in a version, for the changelog pages. */
+async function released(env) {
+	const { results } = await env.DB.prepare(
+		`SELECT id, type, title, plugin, released_in, author_id, author_name, author_avatar FROM site_posts
+		WHERE released_in IS NOT NULL AND hidden = 0 ORDER BY status_at DESC LIMIT 300`,
+	).all()
+	return json({ posts: results, ownerId: env.OWNER_ID })
 }
 
 /* ---------- roadmap and public numbers ---------- */
@@ -684,10 +1042,35 @@ async function ban(request, env, id) {
 	return json({ ok: true })
 }
 
-/* ---------- link previews for /feedback/<id> ---------- */
+/* ---------- link previews for /feedback/<id> and /u/<id> ---------- */
+
+const PAGE_HEADERS = {
+	'content-type': 'text/html; charset=utf-8',
+	'cache-control': 'no-cache',
+	'x-content-type-options': 'nosniff',
+	'referrer-policy': 'strict-origin-when-cross-origin',
+	// Same policy as the static pages (static/_headers).
+	'content-security-policy':
+		"default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://cdn.discordapp.com; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+}
 
 const escapeHtml = value =>
 	String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+
+async function personPage(url, env, id) {
+	const page = await env.ASSETS.fetch(new URL('/person', url.origin))
+	let html = await page.text()
+	const user = await env.DB.prepare('SELECT name, posts FROM site_users WHERE id = ?1').bind(id).first()
+	if (user) {
+		const title = `${user.name} · dariussbezy's Plugins`
+		html = html
+			.replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`)
+			.replace(/(<meta property="og:title" content=")[^"]*/, `$1${escapeHtml(title)}`)
+			.replace(/(<meta name="description" content=")[^"]*/, `$1${escapeHtml(`${user.name}'s posts and badges.`)}`)
+			.replace(/(<meta property="og:description" content=")[^"]*/, `$1${escapeHtml(`${user.name}'s posts and badges.`)}`)
+	}
+	return new Response(html, { status: user ? 200 : 404, headers: PAGE_HEADERS })
+}
 
 async function threadPage(request, url, env, id) {
 	const page = await env.ASSETS.fetch(new URL('/thread', url.origin))
@@ -705,15 +1088,7 @@ async function threadPage(request, url, env, id) {
 	}
 	return new Response(html, {
 		status: post ? 200 : 404,
-		headers: {
-			'content-type': 'text/html; charset=utf-8',
-			'cache-control': 'no-cache',
-			'x-content-type-options': 'nosniff',
-			'referrer-policy': 'strict-origin-when-cross-origin',
-			// Same policy as the static pages (static/_headers).
-			'content-security-policy':
-				"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://cdn.discordapp.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-		},
+		headers: PAGE_HEADERS,
 	})
 }
 
@@ -726,9 +1101,11 @@ export default {
 		const method = request.method
 		try {
 			const thread = path.match(/^\/feedback\/(\d+)$/)
-			if (!path.startsWith('/api/') && !thread) return env.ASSETS.fetch(request)
+			const person = path.match(/^\/u\/(\d{5,24})$/)
+			if (!path.startsWith('/api/') && !thread && !person) return env.ASSETS.fetch(request)
 			await setup(env)
 			if (thread) return await threadPage(request, url, env, Number(thread[1]))
+			if (person) return await personPage(url, env, person[1])
 			// Changes only from this site's own pages: another site cannot act with the visitor's login.
 			if (method !== 'GET' && request.headers.get('origin') !== url.origin) return fail('Forbidden.', 403)
 
@@ -744,7 +1121,37 @@ export default {
 			if (path === '/api/roadmap') return await cached(request, 60, () => roadmap(env))
 			if (path === '/api/public-stats') return await cached(request, 900, () => publicStats(env))
 
-			const post = path.match(/^\/api\/posts\/(\d+)(\/vote|\/comments)?$/)
+			if (path === '/api/notifications' && method === 'GET') return await notifications(request, env)
+			if (path === '/api/notifications/read' && method === 'POST') return await markRead(request, env)
+			if (path === '/api/issues' && method === 'GET') return await cached(request, 120, () => issues(env))
+			if (path === '/api/health') return await cached(request, 1800, () => health(url, env))
+			if (path === '/api/history') return await cached(request, 3600, () => history(env))
+			if (path === '/api/released') return await cached(request, 300, () => released(env))
+			if (path === '/api/polls' && method === 'GET') return await cached(request, 30, () => polls(request, env))
+			const user = path.match(/^\/api\/users\/(\d{5,24})$/)
+			if (user) return await cached(request, 60, () => profile(env, user[1]))
+			const poll = path.match(/^\/api\/polls\/(\d+)(\/vote)?$/)
+			if (poll && poll[2] && method === 'POST') return await votePoll(request, env, Number(poll[1]))
+			if (path === '/api/polls' && method === 'POST') {
+				await owner(request, env)
+				return await createPoll(request, env)
+			}
+			if (poll && !poll[2] && (method === 'PATCH' || method === 'DELETE')) {
+				await owner(request, env)
+				return await editPoll(request, env, Number(poll[1]), method === 'DELETE')
+			}
+			if (path === '/api/issues' && method === 'POST') {
+				await owner(request, env)
+				return await addIssue(request, url, env)
+			}
+			const issue = path.match(/^\/api\/issues\/(\d+)$/)
+			if (issue && method === 'DELETE') {
+				await owner(request, env)
+				await env.DB.prepare('UPDATE site_issues SET active = 0 WHERE id = ?1').bind(Number(issue[1])).run()
+				return await issues(env)
+			}
+
+			const post = path.match(/^\/api\/posts\/(\d+)(\/vote|\/comments|\/follow)?$/)
 			if (post) {
 				const id = Number(post[1])
 				if (!post[2] && method === 'GET') return await getPost(request, env, id)
@@ -752,7 +1159,10 @@ export default {
 				if (!post[2] && method === 'DELETE') return await deletePost(request, env, id)
 				if (post[2] === '/vote' && method === 'POST') return await vote(request, env, id)
 				if (post[2] === '/comments' && method === 'POST') return await comment(request, env, id)
+				if (post[2] === '/follow' && method === 'POST') return await follow(request, env, id)
 			}
+			const reaction = path.match(/^\/api\/comments\/(\d+)\/react$/)
+			if (reaction && method === 'POST') return await react(request, env, Number(reaction[1]))
 			const note = path.match(/^\/api\/comments\/(\d+)$/)
 			if (note && method === 'PATCH') return await editComment(request, env, Number(note[1]), false)
 			if (note && method === 'DELETE') return await editComment(request, env, Number(note[1]), true)

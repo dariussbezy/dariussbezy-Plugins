@@ -219,3 +219,84 @@ function sky() {
 	}
 }
 sky()
+
+/* ---------- reading progress and back to top ---------- */
+
+const bar = document.querySelector('.progress i')
+const toTop = document.querySelector('.to-top')
+const onProgress = () => {
+	const max = document.documentElement.scrollHeight - innerHeight
+	if (bar) bar.style.transform = `scaleX(${max > 0 ? Math.min(1, scrollY / max) : 0})`
+	if (toTop) toTop.hidden = scrollY < 900
+}
+addEventListener('scroll', onProgress, { passive: true })
+addEventListener('resize', onProgress)
+onProgress()
+toTop?.addEventListener('click', () => scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }))
+
+/* ---------- a pill that slides under the chosen tab ---------- */
+
+function slider(group, selector, selected) {
+	const pill = document.createElement('span')
+	pill.className = 'tab-pill'
+	pill.setAttribute('aria-hidden', 'true')
+	group.prepend(pill)
+	group.classList.add('has-pill')
+	const place = () => {
+		const on = group.querySelector(selected)
+		if (!on) return (pill.style.opacity = '0')
+		pill.style.opacity = '1'
+		pill.style.width = `${on.offsetWidth}px`
+		pill.style.transform = `translateX(${on.offsetLeft}px)`
+	}
+	new MutationObserver(place).observe(group, { attributes: true, subtree: true, attributeFilter: ['aria-selected', 'aria-pressed'] })
+	addEventListener('resize', place)
+	document.fonts?.ready.then(place)
+	place()
+}
+for (const group of document.querySelectorAll('.tabs')) slider(group, 'button', '[aria-selected="true"]')
+for (const group of document.querySelectorAll('.chips')) slider(group, 'button', '[aria-pressed="true"]')
+
+/* ---------- confetti, for a release or a first post ---------- */
+
+export function confetti(from) {
+	if (reduced) return
+	const box = from?.getBoundingClientRect?.() ?? { left: innerWidth / 2, top: innerHeight / 3, width: 0, height: 0 }
+	const canvas = document.createElement('canvas')
+	canvas.className = 'confetti'
+	canvas.width = innerWidth
+	canvas.height = innerHeight
+	document.body.append(canvas)
+	const context = canvas.getContext('2d')
+	const colors = ['#a3bdff', '#c6a9ff', '#67d8a8', '#f3c771', '#ff8193', '#7fd0ff']
+	const bits = Array.from({ length: 90 }, () => ({
+		x: box.left + box.width / 2,
+		y: box.top + box.height / 2,
+		vx: (Math.random() - 0.5) * 12,
+		vy: Math.random() * -12 - 3,
+		size: Math.random() * 6 + 4,
+		spin: Math.random() * Math.PI,
+		color: colors[Math.floor(Math.random() * colors.length)],
+	}))
+	let frame = 0
+	const step = () => {
+		context.clearRect(0, 0, canvas.width, canvas.height)
+		for (const b of bits) {
+			b.vy += 0.35
+			b.vx *= 0.99
+			b.x += b.vx
+			b.y += b.vy
+			b.spin += 0.2
+			context.save()
+			context.translate(b.x, b.y)
+			context.rotate(b.spin)
+			context.globalAlpha = Math.max(0, 1 - frame / 110)
+			context.fillStyle = b.color
+			context.fillRect(-b.size / 2, -b.size / 4, b.size, b.size / 2)
+			context.restore()
+		}
+		if (++frame < 110) requestAnimationFrame(step)
+		else canvas.remove()
+	}
+	requestAnimationFrame(step)
+}

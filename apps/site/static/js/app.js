@@ -151,7 +151,30 @@ export function pluginChip(id, plugins) {
 }
 
 /** A post in a list: vote button, title, badges, author, comments. */
-export function postCard(post, { plugins, voted, ownerId }) {
+/* ---------- badges ---------- */
+
+export const BADGES = {
+	owner: ['Owner', 'shield', 'Makes the plugins'],
+	idea: ['Idea maker', 'idea', 'Suggested something that was released'],
+	hunter: ['Bug hunter', 'bug', 'Reported a bug that was confirmed'],
+	regular: ['Regular', 'star', 'Posted or commented 10 times'],
+	early: ['Early supporter', 'sparkle', 'Joined in the first months of the site'],
+}
+
+/** Small badge icons next to a name; `full` shows their names too. */
+export function badges(list, full = false) {
+	if (!list?.length) return ''
+	return `<span class="badges${full ? ' full' : ''}">${list
+		.map(b => (BADGES[b] ? `<span class="badge-icon b-${b}" title="${BADGES[b][0]}: ${BADGES[b][2]}">${icon(BADGES[b][1])}${full ? `<span>${BADGES[b][0]}</span>` : ''}</span>` : ''))
+		.join('')}</span>`
+}
+
+/** An author's name and avatar, linking to their profile, with their badges. */
+export function author(id, name, avatar, people) {
+	return `<a class="who" href="/u/${esc(id)}"><img class="avatar xs" src="${esc(avatar)}" alt="" loading="lazy">${esc(name)}</a>${badges(people?.[id]?.badges)}`
+}
+
+export function postCard(post, { plugins, voted, ownerId, people }) {
 	const label = post.type === 'suggestion' ? 'votes' : 'have it'
 	return `<article class="post${post.hidden ? ' is-hidden' : ''}" data-id="${post.id}">
 	<button class="vote" type="button" data-vote="${post.id}" aria-pressed="${voted ? 'true' : 'false'}" aria-label="${post.type === 'suggestion' ? 'Vote' : 'I have this too'}, ${post.score} so far">${icon('up')}<span data-score>${post.score}</span><small>${label}</small></button>
@@ -162,7 +185,7 @@ export function postCard(post, { plugins, voted, ownerId }) {
 			${typeBadge(post.type)}${statusBadge(post.status, post.type)}${pluginChip(post.plugin, plugins)}
 			${post.type === 'conflict' && post.meta?.otherName ? `<span class="meta-item">with ${esc(post.meta.otherName)}</span>` : ''}
 			<span class="meta-item">${icon('chat')}${post.comments}</span>
-			<span class="who"><img class="avatar xs" src="${esc(post.author_avatar)}" alt="" loading="lazy">${esc(post.author_name)}${post.author_id === ownerId ? ' <span class="badge s-planned">Owner</span>' : ''}</span>
+			<span class="meta-item">${author(post.author_id, post.author_name, post.author_avatar, people ?? (post.author_id === ownerId ? { [ownerId]: { badges: ['owner'] } } : null))}</span>
 			<span>${ago(post.created_at)}</span>
 		</div>
 	</div>
@@ -274,14 +297,189 @@ function copyButtons() {
 	})
 }
 
+/* ---------- notifications ---------- */
+
+// Kept per account, so switching accounts never shows someone else's count.
+const NOTE_KEY = `notes-cache-${user?.id ?? ''}`
+const noteText = n =>
+	n.kind === 'status'
+		? `${esc(n.actor_name)} changed <b>${esc(n.title)}</b> to ${esc(statusName(n.text, 'suggestion'))}`
+		: n.kind === 'reply'
+			? `${esc(n.actor_name)} replied to you on <b>${esc(n.title)}</b>`
+			: `${esc(n.actor_name)} commented on <b>${esc(n.title)}</b>`
+
+async function bell() {
+	const slot = document.getElementById('bell')
+	if (!slot || !user) return
+	slot.innerHTML = `<div class="account-menu"><button class="icon-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Notifications">${icon('bell')}<span class="dot-count" hidden></span></button><div class="menu notes" role="menu" hidden><header><b>Notifications</b><button class="text-button" type="button" data-read-all>Mark all read</button></header><div class="notes-list"><p class="muted small">Loading…</p></div></div></div>`
+	const button = slot.querySelector('button')
+	const menu = slot.querySelector('.menu')
+	const count = slot.querySelector('.dot-count')
+	const list = slot.querySelector('.notes-list')
+	let data = null
+	const draw = () => {
+		count.hidden = !data?.unread
+		count.textContent = data?.unread > 9 ? '9+' : String(data?.unread ?? '')
+		list.innerHTML = data?.items.length
+			? data.items
+					.map(
+						n => `<a class="note-item${n.read ? '' : ' unread'}" role="menuitem" href="/feedback/${n.post_id}${n.comment_id ? `#c${n.comment_id}` : ''}" data-note="${n.id}"><img class="avatar sm" src="${esc(n.actor_avatar)}" alt=""><span><span>${noteText(n)}</span>${n.kind !== 'status' && n.text ? `<small>${esc(n.text.slice(0, 90))}</small>` : ''}<small>${ago(n.created_at)}</small></span></a>`,
+					)
+					.join('')
+			: '<p class="muted small notes-empty">Nothing yet. Follow a post to hear about replies and status changes.</p>'
+	}
+	const load = async (fresh = false) => {
+		try {
+			const saved = JSON.parse(sessionStorage.getItem(NOTE_KEY) ?? 'null')
+			if (!fresh && saved && Date.now() - saved.at < 60000) data = saved.data
+		} catch {}
+		if (!data || fresh) {
+			data = await api('/api/notifications').catch(() => data)
+			try {
+				sessionStorage.setItem(NOTE_KEY, JSON.stringify({ at: Date.now(), data }))
+			} catch {}
+		}
+		draw()
+	}
+	button.addEventListener('click', () => {
+		const open = menu.hidden
+		menu.hidden = !open
+		button.setAttribute('aria-expanded', String(open))
+		if (open) load(true)
+	})
+	document.addEventListener('click', event => {
+		if (!slot.contains(event.target)) menu.hidden = true
+	})
+	slot.querySelector('[data-read-all]').addEventListener('click', async () => {
+		await api('/api/notifications/read', { method: 'POST', body: {} }).catch(() => {})
+		sessionStorage.removeItem(NOTE_KEY)
+		load(true)
+	})
+	list.addEventListener('click', event => {
+		const item = event.target.closest('[data-note]')
+		if (item) {
+			sessionStorage.removeItem(NOTE_KEY)
+			fetch('/api/notifications/read', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ id: Number(item.dataset.note) }),
+				keepalive: true,
+			})
+		}
+	})
+	load()
+}
+
+/* ---------- search everything (Ctrl K) ---------- */
+
+const PAGES = [
+	['Home', '/', 'home'],
+	['All plugins', '/plugins', 'puzzle'],
+	['How to install', '/install', 'download'],
+	['Roadmap and polls', '/roadmap', 'map'],
+	['Feedback: suggestions, bugs and conflicts', '/feedback', 'chat'],
+	['Post feedback', '/feedback/new', 'plus'],
+	['Changelog', '/changelog', 'history'],
+	['Plugin status', '/status', 'pulse'],
+]
+
+let palette
+async function openPalette() {
+	if (!palette) {
+		palette = document.createElement('dialog')
+		palette.className = 'palette'
+		palette.innerHTML = `<form method="dialog" class="palette-box"><label class="palette-field">${icon('search')}<input type="text" placeholder="Search plugins, pages, releases and posts" autocomplete="off" aria-label="Search"><kbd>Esc</kbd></label><div class="palette-results" role="listbox"></div></form>`
+		document.body.append(palette)
+		const input = palette.querySelector('input')
+		const results = palette.querySelector('.palette-results')
+		// The box opens at once; plugins and releases fill in as soon as they load.
+		let plugins = []
+		let releases = []
+		Promise.all([pluginsById().then(m => [...m.values()]), fetch('/data/changelog.json').then(r => r.json()).catch(() => [])]).then(
+			([p, r]) => {
+				plugins = p
+				releases = r
+				draw()
+			},
+		)
+		let active = 0
+		let posts = []
+		let timer
+		const row = (href, iconName, title, hint, hue) =>
+			`<a class="palette-item" role="option" href="${href}">${hue != null ? `<span class="tile sm" style="--h:${hue}">${icon(iconName)}</span>` : `<span class="palette-icon">${icon(iconName)}</span>`}<span><b>${esc(title)}</b>${hint ? `<small>${esc(hint)}</small>` : ''}</span></a>`
+		const draw = () => {
+			const q = input.value.trim().toLowerCase()
+			const match = text => q.split(/\s+/).every(w => text.toLowerCase().includes(w))
+			const groups = []
+			const ps = plugins.filter(p => !q || match(`${p.name} ${p.description}`)).slice(0, q ? 6 : 4)
+			if (ps.length) groups.push(['Plugins', ps.map(p => row(`/plugins/${p.slug}`, p.icon, p.name, p.description, p.hue))])
+			const pages = PAGES.filter(([title]) => !q || match(title)).slice(0, q ? 4 : 8)
+			if (pages.length) groups.push(['Pages', pages.map(([title, href, i]) => row(href, i, title))])
+			const rs = releases.filter(r => q && match(`${r.title} ${r.date}`)).slice(0, 3)
+			if (rs.length) groups.push(['Releases', rs.map(r => row(`/changelog/${r.date}`, 'history', r.title, r.date))])
+			if (posts.length) groups.push(['Feedback', posts.map(p => row(`/feedback/${p.id}`, TYPE_ICONS[p.type], p.title, `${TYPE_NAMES[p.type]}, ${statusName(p.status, p.type)}`))])
+			results.innerHTML = groups.length
+				? groups.map(([name, items]) => `<p class="palette-group">${name}</p>${items.join('')}`).join('')
+				: `<p class="palette-empty">Nothing found. <a href="/feedback/new?title=${encodeURIComponent(input.value)}">Post it as feedback</a>.</p>`
+			active = 0
+			mark()
+		}
+		const mark = () => {
+			const items = [...results.querySelectorAll('.palette-item')]
+			items.forEach((el, i) => el.classList.toggle('active', i === active))
+			items[active]?.scrollIntoView({ block: 'nearest' })
+		}
+		input.addEventListener('input', () => {
+			draw()
+			clearTimeout(timer)
+			const q = input.value.trim()
+			if (q.length < 3) {
+				posts = []
+				return
+			}
+			timer = setTimeout(async () => {
+				posts = (await api(`/api/similar?q=${encodeURIComponent(q)}`).catch(() => ({ posts: [] }))).posts
+				draw()
+			}, 300)
+		})
+		input.addEventListener('keydown', event => {
+			const items = results.querySelectorAll('.palette-item')
+			if (event.key === 'ArrowDown') active = Math.min(items.length - 1, active + 1)
+			else if (event.key === 'ArrowUp') active = Math.max(0, active - 1)
+			else if (event.key === 'Enter') {
+				event.preventDefault()
+				items[active]?.click()
+				return
+			} else return
+			event.preventDefault()
+			mark()
+		})
+		palette.addEventListener('click', event => {
+			if (event.target === palette) palette.close()
+		})
+		draw()
+	}
+	palette.showModal()
+	const input = palette.querySelector('input')
+	input.select()
+}
+
 function shortcuts() {
+	document.addEventListener('click', event => {
+		if (event.target.closest('[data-palette]')) openPalette()
+	})
+	document.addEventListener('keydown', event => {
+		if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+			event.preventDefault()
+			openPalette()
+		}
+	})
 	document.addEventListener('keydown', event => {
 		if (event.key !== '/' || event.target.closest('input, textarea, select')) return
-		const search = document.querySelector('.search input')
-		if (search) {
-			event.preventDefault()
-			search.focus()
-		}
+		const search = document.querySelector('main .search input')
+		event.preventDefault()
+		if (search) search.focus()
+		else openPalette()
 	})
 }
 
@@ -320,6 +518,7 @@ copyButtons()
 shortcuts()
 iconsReady.then(() => {
 	account()
+	bell()
 	loginMessage()
 })
 // Owner-only controls on public pages (the server checks again on every change).

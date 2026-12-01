@@ -11,7 +11,7 @@
 		"html_handling": "drop-trailing-slash",
 		"not_found_handling": "404-page",
 		// Only these paths run the worker; everything else is a free static file.
-		"run_worker_first": ["/api/*", "/feedback/*"]
+		"run_worker_first": ["/api/*", "/feedback/*", "/u/*"]
 	},
 	"routes": [{ "pattern": "plugins.dariussbezy.fun", "custom_domain": true }],
 	"d1_databases": [
