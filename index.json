@@ -742,6 +742,19 @@
               "version": "*"
             }
           }
+        },
+        "2.4.3": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/60e4003c9ac22632979e8b832fefaace3576461a/pool/dariuss.quick-translate@2.4.3.zip",
+          "sha256": "96aa135c8ca8ecb979706bfdfc764a4307e5c03ad782ace2a975ab653afeb053",
+          "size": 30308,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
         }
       },
       "name": "Quick Translate",
@@ -749,7 +762,7 @@
       "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
       "icon": "LanguageIcon",
       "channels": {
-        "latest": "2.4.2"
+        "latest": "2.4.3"
       }
     },
     "dariuss.voice-messages-to-text": {
@@ -832,6 +845,19 @@
               "version": "*"
             }
           }
+        },
+        "2.2.3": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/60e4003c9ac22632979e8b832fefaace3576461a/pool/dariuss.voice-messages-to-text@2.2.3.zip",
+          "sha256": "71b972f9baf278e7d197703484af531d85bde19c7c7fe5880f8c0fbb6c44a3d9",
+          "size": 8579,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
         }
       },
       "name": "Voice Messages To Text",
@@ -839,7 +865,7 @@
       "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
       "icon": "MicrophoneIcon",
       "channels": {
-        "latest": "2.2.2"
+        "latest": "2.2.3"
       }
     },
     "dariuss.no-delete-confirmation": {
