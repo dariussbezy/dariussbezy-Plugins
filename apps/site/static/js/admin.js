@@ -16,7 +16,6 @@ if (!user?.owner) {
 		try {
 			localStorage.setItem('admin-tab', name)
 		} catch {}
-		if (name === 'stats') return stats()
 		if (name === 'people') return people()
 		return inbox()
 	}
@@ -108,25 +107,3 @@ root.addEventListener('click', async event => {
 	}
 })
 
-let statsModule
-async function stats() {
-	if (!document.querySelector('link[href="/css/stats.css"]')) {
-		const link = document.createElement('link')
-		link.rel = 'stylesheet'
-		link.href = '/css/stats.css'
-		document.head.append(link)
-	}
-	root.innerHTML = `<div class="stats">
-		<header>
-			<nav class="tabs" id="stabs"></nav><span class="grow"></span>
-			<small id="updated"></small>
-			<label class="muted"><input type="checkbox" id="auto"> auto refresh</label>
-			<button class="act" id="reload">Reload</button>
-			<button class="act" id="refreshAll" title="Ask every device with the new statistics for a report now">Ask everyone for data</button>
-			<button class="act danger" id="startOver" title="Delete all data and collect it again from every device">Start over</button>
-		</header>
-		<div id="stats-main">Loading…</div>
-	</div>`
-	statsModule ??= await import('./stats-dashboard.js')
-	statsModule.mountStats(true)
-}

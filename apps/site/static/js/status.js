@@ -1,5 +1,4 @@
 import { api, esc, icon, pluginsById, ready, toast, user } from './app.js'
-import { sparkline } from './charts.js'
 
 const plugins = await pluginsById()
 await ready
@@ -10,22 +9,18 @@ const list = document.getElementById('status-list')
 const summary = document.getElementById('status-summary')
 
 async function load() {
-	const [health, issues, history] = await Promise.all([
+	const [health, issues] = await Promise.all([
 		api('/api/health').catch(() => null),
 		api(`/api/issues${user?.owner ? `?t=${Date.now()}` : ''}`).catch(() => ({ issues: [] })),
-		api('/api/history').catch(() => null),
 	])
 	let problems = 0
 	for (const row of list.querySelectorAll('[data-status-row]')) {
 		const id = row.dataset.statusRow
-		const h = health?.plugins[id] ?? { status: 'ok', installs: 0 }
+		const h = health?.plugins[id] ?? { status: 'ok' }
 		if (h.status === 'warn' || h.status === 'bad') problems++
 		const state = row.querySelector('[data-state]')
 		state.className = `status-state st-${h.status}`
 		state.innerHTML = `<span class="dot"></span><span>${STATE[h.status]}</span>`
-		row.querySelector('.status-installs').textContent = h.installs ? `${h.installs.toLocaleString('en')} using` : ''
-		const values = history?.series[id]
-		if (values) sparkline(row.querySelector('.spark'), values.slice(-30))
 		row.nextElementSibling?.classList.contains('status-issues') && row.nextElementSibling.remove()
 		const mine = issues.issues.filter(i => i.plugin === id)
 		if (mine.length)

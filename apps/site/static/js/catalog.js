@@ -1,4 +1,3 @@
-import { installs } from './app.js'
 
 const search = document.getElementById('q')
 const chips = [...document.querySelectorAll('.chip')]
@@ -37,4 +36,3 @@ category = params.get('category') ?? ''
 for (const chip of chips) chip.setAttribute('aria-pressed', String(chip.dataset.category === category))
 if (search.value || category) apply()
 
-installs()

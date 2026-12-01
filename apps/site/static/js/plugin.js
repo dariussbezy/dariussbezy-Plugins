@@ -1,9 +1,7 @@
-import { api, esc, icon, installs, pluginsById, postCard, ready, user, wireVotes } from './app.js'
-import { areaChart } from './charts.js'
+import { api, esc, icon, pluginsById, postCard, ready, user, wireVotes } from './app.js'
 
 const box = document.getElementById('plugin-feedback')
 const id = box?.dataset.plugin
-installs()
 
 /* ---------- feedback about this plugin ---------- */
 
@@ -20,16 +18,15 @@ if (box) {
 	}
 }
 
-/* ---------- health, known issues, install history ---------- */
+/* ---------- health and known issues ---------- */
 
 const STATE = { ok: ['Working', 'ok'], info: ['Working, with a note', 'info'], warn: ['Some problems', 'warn'], bad: ['Not working', 'bad'] }
 const SEVERITY = { info: 'Note', warn: 'Known issue', bad: 'Not working' }
 
 if (id) {
-	const [health, issues, history] = await Promise.all([
+	const [health, issues] = await Promise.all([
 		api('/api/health').catch(() => null),
 		api('/api/issues').catch(() => null),
-		api('/api/history').catch(() => null),
 	])
 	const chip = document.querySelector(`[data-health="${id}"]`)
 	const state = health?.plugins[id]?.status
@@ -47,15 +44,6 @@ if (id) {
 			.join('')
 	if (banner && user?.owner)
 		banner.insertAdjacentHTML('beforeend', `<p class="owner-hint"><a class="link small" href="/status">${icon('plus')}Add or remove known issues on the status page</a></p>`)
-	const values = history?.series[id]
-	const section = document.querySelector(`[data-chart="${id}"]`)
-	if (section && values?.some(v => v > 0)) {
-		section.hidden = false
-		// Start where the numbers start (at least two weeks shown), not with months of zeros.
-		const first = Math.max(0, Math.min(values.findIndex(v => v > 0), values.length - 14))
-		areaChart(section.querySelector('.chart'), history.days.slice(first), values.slice(first))
-		section.querySelector('.section-head .muted').textContent = first ? `Since ${new Date(history.days[first]).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : 'Last 90 days'
-	}
 }
 
 /* ---------- screenshots ---------- */

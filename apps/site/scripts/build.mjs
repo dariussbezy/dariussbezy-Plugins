@@ -176,7 +176,7 @@ ${body}
 			<a href="/index.json">Repository file</a>
 		</nav>
 	</div>
-	<p class="wrap foot-small">Not affiliated with Discord. Plugin statistics never include your token, messages or keys.</p>
+	<p class="wrap foot-small">Not affiliated with Discord. The plugins collect no statistics.</p>
 </footer>
 <nav class="tabbar" aria-label="Main">${tabs}<button type="button" data-more aria-haspopup="dialog"${['/changelog', '/status', '/install'].some(h => path.startsWith(h)) ? ' aria-current="page"' : ''}>${icon('sliders')}<span>More</span></button></nav>
 <dialog class="sheet" id="more-sheet" aria-label="More pages">
@@ -224,7 +224,6 @@ const row = p => `<a class="prow" href="/plugins/${p.slug}" data-id="${p.id}" da
 		<span class="prow-desc">${esc(p.description)}</span>
 		${tagList(p)}
 	</span>
-	<span class="prow-installs" data-installs="${p.id}" hidden></span>
 </a>`
 
 /* ---------- pages ---------- */
@@ -297,7 +296,7 @@ function homePage() {
 			${tile(p, 'lg')}
 			<h3>${esc(p.name)}</h3>
 			<p>${esc(p.description)}</p>
-			<span class="feature-foot"><span class="ver">${esc(p.version)}</span><span class="prow-installs" data-installs="${p.id}" hidden></span></span>
+			<span class="feature-foot"><span class="ver">${esc(p.version)}</span></span>
 		</a>`,
 			)
 			.join('')}
@@ -395,7 +394,6 @@ function pluginPage(p) {
 			<span class="fact"><b>${esc(p.version)}</b> latest</span>
 			<span class="fact">${sizeOf(p.size)}</span>
 			<span class="fact">${p.theme ? 'Theme' : 'Plugin'}</span>
-			<span class="fact" data-installs-long="${p.id}" hidden></span>
 			<a class="fact status-chip" href="/status" data-health="${p.id}" hidden></a>
 		</div>
 	</div>
@@ -443,10 +441,6 @@ ${
 				.join('')}</ol></section>`
 		: ''
 }
-<section class="section" data-chart="${p.id}" hidden>
-	<div class="section-head"><h2>Active installs</h2><span class="muted small">Last 90 days</span></div>
-	<div class="chart panel"></div>
-</section>
 <section class="section">
 	<div class="section-head"><h2>Feedback about ${esc(p.name)}</h2><a class="link" href="/feedback?plugin=${p.id}">See all</a></div>
 	<div class="post-list" id="plugin-feedback" data-plugin="${p.id}"><p class="muted">Loading…</p></div>
@@ -490,7 +484,7 @@ function installPage() {
 	<h2>Questions</h2>
 	<details><summary>I used the GitHub link before. Do I need to change it?</summary><p>No. The GitHub link keeps working and gets the same updates. This site's link is shorter and loads faster.</p></details>
 	<details><summary>Do the plugins work on iPhone?</summary><p>Yes, all of them. Only a few extras need Android, like playing music from apps other than Spotify in Music Controls. Each plugin page says when something is Android only.</p></details>
-	<details><summary>What do the statistics collect?</summary><p>Which plugins and versions are installed, your Discord and Valenced versions, the device type, and plugin errors, so bugs can be found and fixed. Never your token, your messages, the keys you type in settings, or what you write.</p></details>
+	<details><summary>Do the plugins collect any data?</summary><p>No. They send no statistics and no reports anywhere. A plugin only talks to an outside service when you turn on a feature that needs one, like a translation provider.</p></details>
 	<details><summary>A plugin broke something. What now?</summary><p>Turn it off in <b>Settings → Plugins</b>, then <a href="/feedback/new?type=bug">report the bug</a>. If it only breaks together with another plugin, <a href="/feedback/new?type=conflict">report a conflict</a> and paste that plugin's link.</p></details>
 </section>`
 	return page({ path: '/install', title: 'How to install', description: 'Add the repository to Valenced and install plugins in about a minute.', body })
@@ -730,10 +724,9 @@ function threadPage() {
 
 function adminPage() {
 	const body = `
-<div class="page-head row-head"><div><h1>Owner</h1><p class="lede">Moderation and plugin statistics. Only you can open this.</p></div></div>
+<div class="page-head row-head"><div><h1>Owner</h1><p class="lede">Moderation. Only you can open this.</p></div></div>
 <div class="tabs" role="tablist" aria-label="Owner tools">
 	<button role="tab" data-tab="inbox" aria-selected="true">Inbox</button>
-	<button role="tab" data-tab="stats" aria-selected="false">Statistics</button>
 	<button role="tab" data-tab="people" aria-selected="false">People</button>
 </div>
 <div id="admin"><div class="skeleton tall"></div></div>`
@@ -765,14 +758,12 @@ function statusPage() {
 			p => `<a class="status-row" href="/plugins/${p.slug}" data-status-row="${p.id}">
 		${tile(p, 'sm')}
 		<span class="status-name"><b>${esc(p.name)}</b><span class="ver">${esc(p.version)}</span></span>
-		<svg class="spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"></svg>
-		<span class="status-installs muted small"></span>
 		<span class="status-state" data-state><span class="dot"></span><span>Checking</span></span>
 	</a>`,
 		)
 		.join('')}
 </div>
-<p class="muted small status-note">A plugin turns yellow or red when several people hit an error on its latest version in the last 3 days, or when there is a known issue. Errors never include names, messages or tokens.</p>`
+<p class="muted small status-note">A plugin turns yellow or red when it has a known issue.</p>`
 	return page({ path: '/status', title: 'Plugin status', description: 'How every plugin is doing right now, with known issues.', body, scripts: ['status'] })
 }
 

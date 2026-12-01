@@ -1,11 +1,10 @@
-import { installs } from './app.js'
+import { api } from './app.js'
 import { countUp } from './motion.js'
 
-const data = await installs()
+const data = await api('/api/public-stats').catch(() => null)
 const line = document.getElementById('hero-numbers')
 if (data && line) {
 	const parts = []
-	if (data.people) parts.push([data.people, 'people used them this week'])
 	if (data.posts.suggestion) parts.push([data.posts.suggestion, 'ideas posted'])
 	const reports = (data.posts.bug ?? 0) + (data.posts.conflict ?? 0)
 	if (reports) parts.push([reports, 'bugs reported'])

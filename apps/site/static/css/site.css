@@ -1272,13 +1272,6 @@ textarea:focus {
 	font-size: 0.94rem;
 	line-height: 1.5;
 }
-.prow-installs {
-	font-size: 0.8rem;
-	color: var(--mute);
-	font-weight: 600;
-	white-space: nowrap;
-	font-variant-numeric: tabular-nums;
-}
 .empty {
 	padding: 40px 20px;
 	text-align: center;
@@ -3366,7 +3359,7 @@ a.who:hover,
 .status-row {
 	display: grid;
 	grid-template-columns: auto 1fr auto;
-	grid-template-areas: "tile name state" "tile spark installs";
+	grid-template-areas: "tile name state";
 	gap: 4px 14px;
 	align-items: center;
 	padding: 14px 16px;
@@ -3388,16 +3381,6 @@ a.who:hover,
 	align-items: center;
 	flex-wrap: wrap;
 }
-.spark {
-	grid-area: spark;
-	width: 100%;
-	max-width: 260px;
-	height: 26px;
-}
-.status-installs {
-	grid-area: installs;
-	text-align: right;
-}
 .status-state {
 	grid-area: state;
 	display: inline-flex;
@@ -3408,18 +3391,8 @@ a.who:hover,
 }
 @media (min-width: 760px) {
 	.status-row {
-		grid-template-columns: auto 1.2fr 1fr 110px 170px;
-		grid-template-areas: "tile name spark installs state";
+		grid-template-columns: auto 1fr 170px;
 	}
-}
-.spark-line {
-	fill: none;
-	stroke: var(--moon);
-	stroke-width: 1.6;
-	vector-effect: non-scaling-stroke;
-}
-.spark-fill {
-	fill: color-mix(in srgb, var(--moon) 14%, transparent);
 }
 .st-ok {
 	--c: var(--ok);
@@ -3508,65 +3481,6 @@ a.who:hover,
 }
 
 /* charts */
-.chart {
-	position: relative;
-	color: var(--moon);
-	padding: 14px 10px 6px;
-}
-.area {
-	width: 100%;
-	height: auto;
-	overflow: visible;
-	touch-action: pan-y;
-}
-.area .grid line {
-	stroke: var(--line);
-}
-.area text {
-	fill: var(--mute);
-	font: 600 11px var(--font);
-}
-.area-fill {
-	fill: url(#area-fill);
-}
-.area-line {
-	fill: none;
-	stroke: currentColor;
-	stroke-width: 2.4;
-	stroke-linecap: round;
-	stroke-dasharray: 3000;
-	stroke-dashoffset: 3000;
-	animation: draw 1.6s cubic-bezier(0.4, 0, 0.2, 1) 0.3s forwards;
-}
-@keyframes draw {
-	to {
-		stroke-dashoffset: 0;
-	}
-}
-.cursor {
-	stroke: var(--line-strong);
-	stroke-dasharray: 3 3;
-}
-.cursor-dot {
-	fill: var(--night);
-	stroke: currentColor;
-	stroke-width: 2.5;
-}
-.readout {
-	position: absolute;
-	top: 6px;
-	transform: translateX(-50%);
-	padding: 4px 10px;
-	border-radius: 999px;
-	background: var(--glass-solid);
-	border: 1px solid var(--line-strong);
-	color: var(--ink);
-	font-size: 0.82rem;
-	white-space: nowrap;
-	pointer-events: none;
-}
-
-/* gallery */
 .gallery {
 	display: flex;
 	gap: 12px;

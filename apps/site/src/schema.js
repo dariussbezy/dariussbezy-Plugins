@@ -1,5 +1,5 @@
-// Tables of the site. They live in the same D1 database as the plugin statistics, so every name
-// starts with site_ (the statistics already use `users`, `reports`, `events`...).
+// Tables of the site. Every name starts with site_, so they never clash with other tables in the
+// same D1 database.
 //
 // Reads are what the free plan limits (5 million rows a day for the whole account), so:
 // counts are stored on the post instead of counted, author names are copied onto posts and

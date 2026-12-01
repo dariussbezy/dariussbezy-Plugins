@@ -499,23 +499,6 @@ function loginMessage() {
 	history.replaceState(null, '', location.pathname)
 }
 
-/** Installs per plugin, shown next to plugins where the page has room for them. */
-export async function installs() {
-	const spots = document.querySelectorAll('[data-installs], [data-installs-long]')
-	if (!spots.length) return null
-	try {
-		const data = await api('/api/public-stats')
-		for (const spot of spots) {
-			const n = data.installs[spot.dataset.installs ?? spot.dataset.installsLong]
-			if (!n) continue
-			spot.textContent = spot.dataset.installsLong ? `${n.toLocaleString('en')} active installs` : `${n.toLocaleString('en')} using`
-			spot.hidden = false
-		}
-		return data
-	} catch {
-		return null
-	}
-}
 
 theme()
 copyButtons()

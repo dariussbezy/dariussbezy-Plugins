@@ -7,11 +7,10 @@
 // Settings (Cloudflare → Workers → this worker → Settings → Variables and secrets):
 //   DISCORD_CLIENT_ID      variable, from the Discord Developer Portal app
 //   DISCORD_CLIENT_SECRET  secret, from the same app; also signs the login cookie
-//   OWNER_ID               variable, the owner's Discord user id (moderation and statistics)
+//   OWNER_ID               variable, the owner's Discord user id (moderation)
 //   DISCORD_WEBHOOK        optional secret, a channel webhook that gets every new post
 
 import { COLUMNS, LATE_INDEXES, REACTIONS, ROADMAP, SCHEMA, STATUSES, TYPES } from './schema.js'
-import * as stats from './stats.js'
 
 const DAY = 86400000
 const MAX_BODY = 24 * 1024
@@ -223,7 +222,7 @@ function devChooser(url) {
 main{width:min(420px,calc(100vw - 32px));display:grid;gap:10px}h1{font-size:1.4rem;margin:0 0 6px}p{margin:0 0 10px;color:#97a3c9}
 a{display:grid;padding:14px 16px;border-radius:14px;background:#16214a;border:1px solid #2a3870;color:inherit;text-decoration:none}a:hover{border-color:#a3bdff}a span{color:#97a3c9;font-size:.9rem}</style>
 <main><h1>Sign in on your computer</h1><p>Local preview only: choose a test account. On the real site this is Discord.</p>
-${account('owner', 'dariussbezy (owner)', 'Moderation, statuses and the statistics')}
+${account('owner', 'dariussbezy (owner)', 'Moderation and statuses')}
 ${account('user', 'Test user', 'A normal account that posts and votes')}
 ${account('other', 'Another user', 'A second account, to test votes and replies')}</main>`,
 		{ headers: { 'content-type': 'text/html; charset=utf-8' } },
@@ -798,7 +797,7 @@ async function react(request, env, id) {
 	return json({ n: count.n, mine: !!input.on })
 }
 
-/* ---------- known issues, plugin health, install history ---------- */
+/* ---------- known issues and plugin health ---------- */
 
 const SEVERITIES = ['info', 'warn', 'bad']
 
@@ -822,58 +821,18 @@ async function addIssue(request, url, env) {
 	return issues(env)
 }
 
-/**
- * Each plugin's health: how many people use it, and how many of them hit an error on the latest
- * version in the last 3 days (from the statistics, without names). Known issues can make it worse.
- */
+/** Each plugin's health, from the known issues the owner added: the worst one wins. */
 async function health(url, env) {
 	const known = await plugins(env, url.origin)
 	const out = {}
-	for (const [id] of known) out[id] = { status: 'ok', installs: 0, errorUsers: 0 }
-	try {
-		const day = new Date(Date.now() - DAY).toISOString().slice(0, 10)
-		const [installs, errors] = await env.DB.batch([
-			env.DB.prepare('SELECT plugin, MAX(users) AS users FROM daily_totals WHERE day >= ?1 GROUP BY plugin').bind(day),
-			env.DB.prepare(
-				'SELECT plugin, version, COUNT(DISTINCT user_id) AS users FROM errors WHERE last_at > ?1 GROUP BY plugin, version',
-			).bind(Date.now() - 3 * DAY),
-		])
-		for (const row of installs.results) if (out[row.plugin]) out[row.plugin].installs = row.users
-		for (const row of errors.results)
-			if (out[row.plugin] && row.version === known.get(row.plugin).version) out[row.plugin].errorUsers = row.users
-	} catch {
-		// No statistics tables yet: every plugin shows as working.
-	}
-	for (const entry of Object.values(out)) {
-		const share = entry.installs ? entry.errorUsers / entry.installs : 0
-		entry.status = entry.errorUsers >= 3 && share > 0.2 ? 'bad' : entry.errorUsers >= 2 && share > 0.05 ? 'warn' : 'ok'
-	}
+	for (const [id] of known) out[id] = { status: 'ok' }
 	const { results } = await env.DB.prepare('SELECT plugin, severity FROM site_issues WHERE active = 1').all()
-	const rank = { ok: 0, info: 0, warn: 1, bad: 2 }
+	const rank = { ok: 0, info: 1, warn: 2, bad: 3 }
 	for (const issue of results) {
 		const entry = out[issue.plugin]
 		if (entry && rank[issue.severity] > rank[entry.status]) entry.status = issue.severity
 	}
 	return json({ plugins: out, updated: Date.now() })
-}
-
-/** Active installs per day and plugin, last 90 days. Only totals, never people. */
-async function history(env) {
-	const days = []
-	for (let i = 89; i >= 0; i--) days.push(new Date(Date.now() - i * DAY).toISOString().slice(0, 10))
-	const series = {}
-	try {
-		const { results } = await env.DB.prepare('SELECT day, plugin, users FROM daily_totals WHERE day >= ?1').bind(days[0]).all()
-		const index = new Map(days.map((d, i) => [d, i]))
-		for (const row of results) {
-			if (!index.has(row.day)) continue
-			series[row.plugin] ??= new Array(days.length).fill(0)
-			series[row.plugin][index.get(row.day)] = row.users
-		}
-	} catch {
-		// No statistics tables yet.
-	}
-	return json({ days, series })
 }
 
 /* ---------- polls ---------- */
@@ -986,25 +945,12 @@ async function roadmap(env) {
 	return json({ columns: Object.fromEntries(ROADMAP.map((status, i) => [status, results[i].results.map(shape)])) })
 }
 
-/** Numbers anyone may see: installs per plugin and the size of the community. No names, no ids. */
+/** How many suggestions, bugs and conflicts were posted, for the home page. */
 async function publicStats(env) {
-	const out = { installs: {}, people: null, posts: {} }
-	const day = new Date(Date.now() - DAY).toISOString().slice(0, 10)
-	try {
-		const { results } = await env.DB.prepare(
-			'SELECT plugin, MAX(users) AS users FROM daily_totals WHERE day >= ?1 GROUP BY plugin',
-		)
-			.bind(day)
-			.all()
-		for (const row of results) out.installs[row.plugin] = row.users
-		const people = await env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE last_seen > ?1').bind(Date.now() - 7 * DAY).first()
-		out.people = people?.n ?? null
-	} catch {
-		// The statistics tables are missing (a fresh database): show no numbers.
-	}
+	const posts = {}
 	const { results } = await env.DB.prepare('SELECT type, COUNT(*) AS n FROM site_posts WHERE hidden = 0 GROUP BY type').all()
-	for (const row of results) out.posts[row.type] = row.n
-	return json(out)
+	for (const row of results) posts[row.type] = row.n
+	return json({ posts })
 }
 
 /* ---------- owner ---------- */
@@ -1133,7 +1079,6 @@ export default {
 			if (path === '/api/notifications/read' && method === 'POST') return await markRead(request, env)
 			if (path === '/api/issues' && method === 'GET') return await cached(request, 120, () => issues(env))
 			if (path === '/api/health') return await cached(request, 1800, () => health(url, env))
-			if (path === '/api/history') return await cached(request, 3600, () => history(env))
 			if (path === '/api/released') return await cached(request, 300, () => released(env))
 			if (path === '/api/polls' && method === 'GET') return await cached(request, 30, () => polls(request, env))
 			const user = path.match(/^\/api\/users\/(\d{5,24})$/)
@@ -1181,10 +1126,6 @@ export default {
 				if (path === '/api/admin/users') return await people(url, env)
 				const banned = path.match(/^\/api\/admin\/users\/(\d+)\/ban$/)
 				if (banned && method === 'POST') return await ban(request, env, banned[1])
-				if (path === '/api/admin/stats') return await stats.data(env)
-				if (path === '/api/admin/stats/refresh' && method === 'POST') return await stats.refresh(await body(request), env)
-				if (path === '/api/admin/stats/forget' && method === 'POST') return await stats.forget(await body(request), env)
-				if (path === '/api/admin/stats/start-over' && method === 'POST') return await stats.startOver(await body(request), env)
 			}
 			return fail('Not found.', 404)
 		} catch (error) {

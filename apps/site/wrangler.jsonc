@@ -16,7 +16,6 @@
 	"routes": [{ "pattern": "plugins.dariussbezy.fun", "custom_domain": true }],
 	"d1_databases": [
 		{
-			// The same database as the plugin statistics (plugin-stats).
 			"binding": "DB",
 			"database_name": "plugin-stats",
 			"database_id": "0abe92d0-e9d3-426c-84dc-965461a0608c"

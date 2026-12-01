@@ -9,7 +9,6 @@ import { createServer } from 'node:http'
 import { dirname, extname, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
-import statsWorker from '../../stats-worker/worker.js'
 import worker from '../src/worker.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -104,40 +103,6 @@ if (existsSync(vars))
 	}
 const context = { waitUntil: promise => promise?.catch?.(console.error) }
 
-/* ---------- sample statistics, written through the real stats worker ---------- */
-
-const statsEnv = { DB: D1, DASH_PASSWORD: 'dev' }
-async function seedStats() {
-	const known = db.prepare("SELECT name FROM sqlite_master WHERE name = 'reports'").get()
-	if (known && db.prepare('SELECT COUNT(*) AS n FROM reports').get().n > 0) return
-	const plugins = JSON.parse(readFileSync(join(dist, 'data', 'plugins.json'), 'utf8'))
-	for (let i = 0; i < 24; i++) {
-		const mine = plugins.filter((_, n) => (n + i) % 3 !== 0).slice(0, 4 + (i % 9))
-		await statsWorker.fetch(
-			new Request('https://stats/v2/report', {
-				method: 'POST',
-				body: JSON.stringify({
-					userId: String(200000000000000000n + BigInt(i)),
-					username: `sample${i}`,
-					platform: i % 3 ? 'android' : 'ios',
-					osVersion: i % 3 ? '34' : '18.1',
-					discordVersion: '260.0',
-					valencedVersion: '1.4.0',
-					device: i % 3 ? 'Pixel 8' : 'iPhone 15',
-					locale: 'en-US',
-					lib: 2,
-					reason: 'start',
-					plugins: mine.map(p => ({ id: p.id, version: p.version, settings: { enabled: true } })),
-					installed: {},
-				}),
-			}),
-			statsEnv,
-			context,
-		)
-	}
-	console.log('Seeded sample statistics for 24 devices.')
-}
-
 /* ---------- server ---------- */
 
 createServer(async (req, res) => {
@@ -168,6 +133,5 @@ createServer(async (req, res) => {
 		res.end(String(error?.stack ?? error))
 	}
 }).listen(PORT, async () => {
-	await seedStats().catch(error => console.error('Sample statistics failed:', error))
 	console.log(`Site running at http://localhost:${PORT}`)
 })
