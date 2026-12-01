@@ -1103,9 +1103,17 @@ export default {
 			const thread = path.match(/^\/feedback\/(\d+)$/)
 			const person = path.match(/^\/u\/(\d{5,24})$/)
 			if (!path.startsWith('/api/') && !thread && !person) return env.ASSETS.fetch(request)
+			if (thread || person) {
+				// The page itself never depends on the database: without it, it opens without the link preview.
+				try {
+					await setup(env)
+					return thread ? await threadPage(request, url, env, Number(thread[1])) : await personPage(url, env, person[1])
+				} catch {
+					const shell = await env.ASSETS.fetch(new URL(thread ? '/thread' : '/person', url.origin))
+					return new Response(shell.body, { headers: PAGE_HEADERS })
+				}
+			}
 			await setup(env)
-			if (thread) return await threadPage(request, url, env, Number(thread[1]))
-			if (person) return await personPage(url, env, person[1])
 			// Changes only from this site's own pages: another site cannot act with the visitor's login.
 			if (method !== 'GET' && request.headers.get('origin') !== url.origin) return fail('Forbidden.', 403)
 
