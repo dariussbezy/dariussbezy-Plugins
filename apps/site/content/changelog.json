@@ -1,5 +1,23 @@
 [
 	{
+		"date": "2026-12-01",
+		"title": "No more statistics, and Music Controls buttons for every player",
+		"new": [],
+		"updated": [
+			{
+				"id": "dariuss.music-controls",
+				"version": "2.3.2",
+				"text": "Play, pause, next and previous now work with players that only accept commands from trusted apps, like BitChord (needs the Music Controls app 1.1.0). The app has a new setup screen that shows which steps are done, offers its own updates, and shows music app names instead of package names. In the background the player is checked less often, to save battery."
+			},
+			{
+				"id": "dariuss.performance-monitor",
+				"version": "1.4.2",
+				"text": "The battery estimate is removed: Discord does not report a usable battery level on Android or iOS. Adv. Message Logger gets a note that its high use is normal for a message logger, and the Light mode switch has an icon."
+			}
+		],
+		"all": "The plugins no longer collect statistics: nothing is sent to the developer any more. Unused code was cleaned up."
+	},
+	{
 		"date": "2026-11-30",
 		"title": "Profile Colors Picker, filters and fewer lost messages",
 		"new": [
