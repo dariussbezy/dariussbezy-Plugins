@@ -3,12 +3,27 @@ import { Design } from '@valenced/discord/design'
 import * as React from 'react'
 import { ScrollView } from 'react-native'
 import manifest from '../manifest.json'
-import { DefaultLook, Limits, readLook, refreshColors, writeLook } from './look'
+import {
+	Colors,
+	DefaultLook,
+	Limits,
+	readLook,
+	refreshColors,
+	writeLook,
+} from './look'
 import palette from './palette.json'
-import type { Look } from './look'
+import type { ColorId, Look } from './look'
 
 export default function Settings({ api }: any) {
-	const { Stack, TableRowGroup, TableRow, TableSwitchRow, Button } = Design
+	const {
+		Stack,
+		TableRowGroup,
+		TableRow,
+		TableSwitchRow,
+		TableRadioGroup,
+		TableRadioRow,
+		Button,
+	} = Design
 	const h = React.createElement
 	const row = (label: string, subLabel: string) =>
 		h(TableRow, { key: label, label, subLabel })
@@ -82,12 +97,32 @@ export default function Settings({ api }: any) {
 				Stack,
 				{ spacing: 24 },
 				h(
+					TableRadioGroup,
+					{
+						title: 'Color',
+						children: null,
+						value: look.color,
+						onChange: (color: unknown) => save({ color: color as ColorId }),
+					},
+					...Colors.map(color =>
+						h(TableRadioRow, {
+							key: color.id,
+							label: color.name,
+							subLabel:
+								color.id === 'blue'
+									? 'The original Midnight. Default.'
+									: undefined,
+							value: color.id,
+						}),
+					),
+				),
+				h(
 					TableRowGroup,
 					{ title: 'Wallpaper', children: null },
 					h(TableSwitchRow, {
 						label: 'Show the wallpaper',
 						subLabel:
-							"The original Midnight wallpaper behind Discord's screens.",
+							"The Midnight wallpaper behind Discord's screens, in the color above. Colors other than blue are downloaded from GitHub.",
 						value: look.wallpaper,
 						onValueChange: (wallpaper: boolean) => save({ wallpaper }),
 					}),
@@ -111,7 +146,7 @@ export default function Settings({ api }: any) {
 					),
 					h(TableRow, {
 						label: 'Reset to the desktop look',
-						onPress: () => save({ ...DefaultLook }),
+						onPress: () => save({ ...DefaultLook, color: look.color }),
 					}),
 				),
 				h(

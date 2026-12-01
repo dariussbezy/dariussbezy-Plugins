@@ -4,13 +4,8 @@
 	"name": "Midnight Mobile",
 	"description": "Midnight for Discord mobile, close to the desktop theme: navy surfaces over the original wallpaper, blue accents, Figtree and the moon logo.",
 	"author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
-	"contributors": [
-		"refact0r (original Midnight theme)",
-		"Font Awesome (moon icon)",
-		"Erik Kennedy (Figtree)"
-	],
 	"icon": "MoonIcon",
-	"version": "3.0.2",
+	"version": "3.1.0",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
