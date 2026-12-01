@@ -3,58 +3,58 @@
   "description": "dariussbezy's plugins for Valenced.",
   "channels": {
     "dariuss.quick-translate": {
-      "latest": "2.4.1"
+      "latest": "2.4.2"
     },
     "dariuss.jump-to-ping": {
-      "latest": "2.3.1"
+      "latest": "2.3.2"
     },
     "dariuss.voice-messages-to-text": {
-      "latest": "2.2.1"
-    },
-    "dariuss.midnight-theme": {
-      "latest": "3.0.1"
-    },
-    "dariuss.advanced-message-logger": {
-      "latest": "3.1.0"
-    },
-    "dariuss.ghost-ping-logger": {
       "latest": "2.2.2"
     },
+    "dariuss.midnight-theme": {
+      "latest": "3.0.2"
+    },
+    "dariuss.advanced-message-logger": {
+      "latest": "3.1.1"
+    },
+    "dariuss.ghost-ping-logger": {
+      "latest": "2.2.3"
+    },
     "dariuss.no-tap-mention": {
-      "latest": "2.2.1"
+      "latest": "2.2.2"
     },
     "dariuss.no-delete-confirmation": {
-      "latest": "1.1.1"
-    },
-    "dariuss.message-actions": {
-      "latest": "1.2.0"
-    },
-    "dariuss.custom-quick-reactions": {
-      "latest": "2.1.1"
-    },
-    "dariuss.music-controls": {
-      "latest": "2.3.0"
-    },
-    "dariuss.performance-monitor": {
-      "latest": "1.4.1"
-    },
-    "dariuss.bulk-downloads": {
-      "latest": "1.3.0"
-    },
-    "dariuss.show-blocked": {
-      "latest": "1.1.1"
-    },
-    "dariuss.transparent-youbar": {
-      "latest": "1.2.1"
-    },
-    "dariuss.no-onboarding-delay": {
-      "latest": "1.1.1"
-    },
-    "dariuss.better-toasts": {
       "latest": "1.1.2"
     },
+    "dariuss.message-actions": {
+      "latest": "1.2.1"
+    },
+    "dariuss.custom-quick-reactions": {
+      "latest": "2.2.7"
+    },
+    "dariuss.music-controls": {
+      "latest": "2.3.2"
+    },
+    "dariuss.performance-monitor": {
+      "latest": "1.4.2"
+    },
+    "dariuss.bulk-downloads": {
+      "latest": "1.3.1"
+    },
+    "dariuss.show-blocked": {
+      "latest": "1.3.8"
+    },
+    "dariuss.transparent-youbar": {
+      "latest": "1.2.2"
+    },
+    "dariuss.no-onboarding-delay": {
+      "latest": "1.1.2"
+    },
+    "dariuss.better-toasts": {
+      "latest": "1.1.11"
+    },
     "dariuss.profile-colors-picker": {
-      "latest": "1.6.2"
+      "latest": "1.6.3"
     }
   }
 }
