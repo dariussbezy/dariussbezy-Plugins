@@ -13,7 +13,7 @@ type Fn = (...args: any[]) => any
 type Api = Record<string, unknown>
 
 /** One place a plugin hooks into, such as `after render` or `flux MESSAGE_CREATE`. */
-export interface Site {
+interface Site {
 	label: string
 	calls: number
 	ms: number
@@ -1129,13 +1129,13 @@ const KINDS: [prefix: string, name: string][] = [
 ]
 
 /** The kind of hook a site label starts with, for example "afterJSX Text" is a JSX hook. */
-export function kindOf(label: string) {
+function kindOf(label: string) {
 	for (const [prefix, name] of KINDS)
 		if (label === prefix || label.startsWith(`${prefix} `)) return name
 	return 'Other'
 }
 
-export interface HookTotal {
+interface HookTotal {
 	label: string
 	ms: number
 	calls: number

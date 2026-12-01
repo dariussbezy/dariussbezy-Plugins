@@ -65,7 +65,7 @@ export const fromInt = (value: number): Rgb => [
 	value & 255,
 ]
 
-export function toHsl([r, g, b]: Rgb): [number, number, number] {
+function toHsl([r, g, b]: Rgb): [number, number, number] {
 	const red = r / 255
 	const green = g / 255
 	const blue = b / 255
@@ -84,7 +84,7 @@ export function toHsl([r, g, b]: Rgb): [number, number, number] {
 	return [(hue * 60 + 360) % 360, sat, light]
 }
 
-export function fromHsl([hue, sat, light]: [number, number, number]): Rgb {
+function fromHsl([hue, sat, light]: [number, number, number]): Rgb {
 	const chroma = (1 - Math.abs(2 * light - 1)) * sat
 	const x = chroma * (1 - Math.abs(((hue / 60) % 2) - 1))
 	const m = light - chroma / 2

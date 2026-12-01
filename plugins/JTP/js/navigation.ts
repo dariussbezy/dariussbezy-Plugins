@@ -142,7 +142,7 @@ function jumpWhenReady(channelId: string, messageId: string) {
  * The guild always comes from the channel itself (never from a cached row), DMs
  * use `@me`, and the message id is only used when it is a valid snowflake.
  */
-export function navigate(channelId: string, messageId?: string) {
+function navigate(channelId: string, messageId?: string) {
 	const channel = channelStore()?.getChannel(channelId)
 	if (!channel) throw new Error('The target channel is no longer available')
 	const target = isSnowflake(messageId) ? messageId : undefined

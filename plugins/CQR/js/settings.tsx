@@ -18,7 +18,6 @@ import {
 	useWindowDimensions,
 	View,
 } from 'react-native'
-import { StatsButton } from '../../../lib/stats-ui'
 import manifest from '../manifest.json'
 import PlacePicker, { placeName } from './places'
 import {
@@ -590,7 +589,6 @@ export default function SettingsComponent() {
 							}}
 						/>
 					</Design.TableRowGroup>
-					<StatsButton manifest={manifest} settings={getSettings} />
 					<Design.TableRowGroup title="Quick guide">
 						{GUIDE.map(([label, subLabel]) => (
 							<Design.TableRow

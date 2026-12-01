@@ -15,7 +15,7 @@ import { placeGroup } from './menu-order'
 import type { ReactElement, ReactNode } from 'react'
 import type { Entry, IgnoreScope } from './types'
 
-export interface MenuHost {
+interface MenuHost {
 	subscribe(listener: () => void): () => void
 	version(): unknown
 	nameFor(id: string): string | undefined

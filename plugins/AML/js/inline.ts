@@ -93,7 +93,7 @@ type MessageSender = {
 	): unknown
 }
 
-export type InlineHost = {
+type InlineHost = {
 	settings(): Settings
 	entries(): readonly Entry[]
 	providers: ReadonlySet<InlineProvider>

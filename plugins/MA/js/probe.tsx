@@ -19,7 +19,7 @@ export const ProbeKey = '__messageActionsProbe'
  * Other plugins can offer messages whose menu has extra buttons (for example a logged deleted message)
  * by adding a function to this set. Each returns `{ label, channelId, messageId }` items.
  */
-export const SampleProvidersKey = '__messageActionsSamples'
+const SampleProvidersKey = '__messageActionsSamples'
 
 type SheetComponent = (props: object) => ReactNode
 type SheetElement = ReactElement<{ children?: ReactNode }>
@@ -365,7 +365,7 @@ export function findSamples(): Sample[] {
 type Probed = { Sheet: SheetComponent; props: object }
 
 /** Asks Discord for the sheet of one message; resolves to the final sheet with every plugin's rows. */
-export function requestSheet(sample: Sample): Promise<Probed | null> {
+function requestSheet(sample: Sample): Promise<Probed | null> {
 	return new Promise(resolve => {
 		const timer = setTimeout(() => resolve(null), 5000)
 		try {

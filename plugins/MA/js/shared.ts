@@ -64,7 +64,7 @@ export const subscribe = (listener: () => void) =>
  * Adds buttons that were not seen before. The first time, Discord's sections become section breaks;
  * later, a new button goes right after the button that precedes it in the sheet.
  */
-export function learn(order: readonly string[], groups: readonly string[][]) {
+function learn(order: readonly string[], groups: readonly string[][]) {
 	if (!order.length)
 		return groups
 			.filter(group => group.length)

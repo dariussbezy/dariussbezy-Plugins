@@ -5,12 +5,12 @@
 	"description": "Jump to unread mentions, replies and DMs from a button beside the notifications bell.",
 	"author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
 	"icon": "AtIcon",
-	"version": "2.3.1",
+	"version": "2.3.2",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
 		},
-		"discord": {}
+		"discord": { "version": "*" }
 	},
 	"dist": {
 		"script": "index.js"

@@ -10,7 +10,7 @@ const MAX_SEAM = 40
 
 export class AiError extends Error {}
 
-export interface Choice {
+interface Choice {
 	primary: string
 	secondary: string
 	reason: string

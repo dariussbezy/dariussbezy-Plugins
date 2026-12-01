@@ -1,7 +1,5 @@
 import { onFluxEventDispatched } from '@valenced/discord/flux'
 import { withProps } from '@valenced/modules/finders/filters'
-import { startStatsFor, withStats } from '../../../lib/stats-ui'
-import manifest from '../manifest.json'
 import { installTextBridge } from './bridge'
 import { patchChatBar } from './chat-bar'
 import {
@@ -33,8 +31,7 @@ import type { Settings } from './shared'
 
 export default plugin<{ jsonStorage: Settings }>({
 	jsonStorage: { load: true, default: DefaultSettings },
-	async start({ logger, cleanup, jsonStorage, plugin: self }) {
-		cleanup(startStatsFor(manifest, jsonStorage, logger))
+	async start({ cleanup, jsonStorage, plugin: self }) {
 		const ctx: Ctx = { cleanup, report: error => self.reportError(error) }
 
 		cleanup(await initStore(jsonStorage))
@@ -80,5 +77,5 @@ export default plugin<{ jsonStorage: Settings }>({
 
 		if (self.startedLate) self.requireReload()
 	},
-	SettingsComponent: withStats(manifest, SettingsComponent),
+	SettingsComponent,
 })

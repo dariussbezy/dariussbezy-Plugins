@@ -6,8 +6,6 @@ import {
 	isValidElement,
 	useSyncExternalStore,
 } from 'react'
-import { startStatsFor, withStats } from '../../../lib/stats-ui'
-import manifest from '../manifest.json'
 import { ProbeKey, probeState } from './probe'
 import { arrange, iconsOf, sectionsOf } from './reorder'
 import SettingsComponent from './settings'
@@ -59,9 +57,8 @@ function mapSheet(
 
 export default plugin<{ jsonStorage: Settings }>({
 	jsonStorage: { load: true, default: DefaultSettings },
-	SettingsComponent: withStats(manifest, SettingsComponent),
+	SettingsComponent,
 	start({ cleanup, jsonStorage, logger }) {
-		cleanup(startStatsFor(manifest, jsonStorage, logger))
 		bindStorage(jsonStorage)
 		const wrappers = new WeakMap<Component, Component>()
 

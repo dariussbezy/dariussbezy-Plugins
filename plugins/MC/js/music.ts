@@ -61,7 +61,7 @@ export interface Playback {
 	source: Source
 }
 
-export interface MusicState {
+interface MusicState {
 	playback: Playback | null
 	/** Short summary for the preview. */
 	status: string

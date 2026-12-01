@@ -5,7 +5,6 @@ import TableRowAssetIcon from '@valenced/components/TableRowAssetIcon'
 import { Design } from '@valenced/discord/design'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { ScrollView } from 'react-native'
-import { StatsRow } from '../../../lib/stats-ui'
 import manifest from '../manifest.json'
 import { canProbe, findSamples, probeState, Scanner } from './probe'
 import { iconsOf, sectionsOf } from './reorder'
@@ -275,7 +274,6 @@ export default function SettingsComponent() {
 							}
 						/>
 					</Design.TableRowGroup>
-					<StatsRow />
 					<Design.TableRowGroup title="Quick guide">
 						{GUIDE.map(([label, subLabel]) => (
 							<Design.TableRow

@@ -3,8 +3,6 @@ import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
 import { after, instead } from '@valenced/patcher'
 import { cloneElement, isValidElement } from 'react'
-import { startStats } from '../../../lib/stats'
-import manifest from '../manifest.json'
 import SettingsComponent from './settings'
 import {
 	bindStorage,
@@ -135,13 +133,6 @@ export default plugin<{ jsonStorage: Settings }>({
 	start({ cleanup, jsonStorage, logger }) {
 		bindStorage(jsonStorage)
 		cleanup(
-			startStats(
-				{
-					manifest,
-					settings: getSettings,
-				},
-				logger,
-			),
 			getModules(
 				// modules/emojis/native/useFrequentlyUsedReactionEmojis
 				withProps<FrequentEmojis>('useFrequentlyUsedReactionEmojis'),

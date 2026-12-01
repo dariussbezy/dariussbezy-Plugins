@@ -9,7 +9,7 @@ import type { Settings, StatusType } from './shared'
  * The Discord application the listening status belongs to. Discord drops local activities without
  * one (stores/LocalActivityStore.tsx only keeps activities that have an `application_id`).
  */
-export const APPLICATION_ID = '1571565690366861392'
+const APPLICATION_ID = '1571565690366861392'
 
 /** Third-party YouTube Music clients, whose package and name do not say YouTube Music. */
 const YOUTUBE_MUSIC_CLIENTS = new Set([

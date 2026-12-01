@@ -19,7 +19,7 @@ export const ACTIVITIES: [id: string, label: string][] = [
 	['other', 'Other'],
 ]
 
-export const activityName = (id: string) =>
+const activityName = (id: string) =>
 	ACTIVITIES.find(([key]) => key === id)?.[1] ?? 'Other'
 
 export const MAX_RUNS = 12

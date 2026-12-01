@@ -21,7 +21,7 @@ export type FluxMessageEvent = {
 	forICYMI?: boolean
 }
 
-export type SyncChanges = {
+type SyncChanges = {
 	new_messages?: RawMessage[]
 	modified_messages?: RawMessage[]
 	deleted_message_ids?: string[]
@@ -57,7 +57,7 @@ const KeptFields = [
 	'components',
 ]
 
-export type Env = {
+type Env = {
 	settings(): Settings
 	currentUserId(): string | undefined
 	channel(channelId: string): Channel | undefined
@@ -72,7 +72,7 @@ const ids = (text: string, pattern: RegExp) =>
 const fresh = (snapshot: Snapshot) =>
 	Date.now() - snapshot.seenAt <= SnapshotAge
 
-export function pingInfo(snapshot: Snapshot): PingInfo & { content: string } {
+function pingInfo(snapshot: Snapshot): PingInfo & { content: string } {
 	const { content, mentioned, mentions, roles, everyone, replyTo } = snapshot
 	return { content, mentioned, mentions, roles, everyone, replyTo }
 }

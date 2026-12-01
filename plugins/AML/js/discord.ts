@@ -98,12 +98,8 @@ export const getGuildName = (id: string) =>
 	stores().GuildStore?.getGuild(id)?.name
 export const getCurrentUserId = () => stores().UserStore?.getCurrentUser()?.id
 
-export const isDirect = (channel: Channel | undefined) =>
+const isDirect = (channel: Channel | undefined) =>
 	channel?.type === 1 || channel?.type === 3
-export const guildOf = (channelId: string) => {
-	const channel = getChannel(channelId)
-	return channel?.guild_id ?? channel?.guildId ?? ''
-}
 
 export function userName(id: string) {
 	const user = stores().UserStore?.getUser(id)
@@ -284,7 +280,7 @@ export function jumpToMessage(channelId: string, messageId: string) {
 	return true
 }
 
-export type GuildInfo = { id: string; name: string; icon?: { uri: string } }
+type GuildInfo = { id: string; name: string; icon?: { uri: string } }
 
 type RawGuild = {
 	id?: string

@@ -5,12 +5,12 @@
 	"description": "Disable tapping a message author's name to insert a mention.",
 	"author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
 	"icon": "PersonIcon",
-	"version": "2.2.1",
+	"version": "2.2.2",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
 		},
-		"discord": {}
+		"discord": { "version": "*" }
 	},
 	"dist": {
 		"script": "index.js"

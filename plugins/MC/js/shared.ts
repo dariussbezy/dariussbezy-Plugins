@@ -1,14 +1,14 @@
 import type { JsonStorage } from '@valenced/json-storage'
 
 export type TransparencyLevel = 'low' | 'medium' | 'high'
-export const TransparencyLevels: TransparencyLevel[] = ['low', 'medium', 'high']
+const TransparencyLevels: TransparencyLevel[] = ['low', 'medium', 'high']
 
 /** How the status starts: "Listening to", "Playing" or "Watching". */
 export type StatusType = 'listening' | 'playing' | 'watching'
-export const StatusTypes: StatusType[] = ['listening', 'playing', 'watching']
+const StatusTypes: StatusType[] = ['listening', 'playing', 'watching']
 
 /** An Android app that played media, as the Music Controls app reported it. */
-export interface MediaApp {
+interface MediaApp {
 	/** The app's name, as it reports it. */
 	name: string
 	/** Shown in the player. */

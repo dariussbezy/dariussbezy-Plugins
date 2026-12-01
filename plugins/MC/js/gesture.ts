@@ -2,14 +2,14 @@ import { lookupModule } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
 import type { ComponentType, ReactNode } from 'react'
 
-export interface PanEvent {
+interface PanEvent {
 	x: number
 	translationX: number
 	translationY: number
 	velocityX: number
 	velocityY: number
 }
-export interface PanGesture {
+interface PanGesture {
 	runOnJS(value: boolean): PanGesture
 	minDistance(value: number): PanGesture
 	activeOffsetX(value: [number, number]): PanGesture
@@ -21,7 +21,7 @@ export interface PanGesture {
 	onEnd(callback: (event: PanEvent) => void): PanGesture
 	onFinalize(callback: (event: PanEvent, success: boolean) => void): PanGesture
 }
-export interface GestureHandler {
+interface GestureHandler {
 	Gesture: { Pan(): PanGesture }
 	GestureDetector: ComponentType<{ gesture: PanGesture; children: ReactNode }>
 }

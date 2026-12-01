@@ -1,7 +1,5 @@
 import { Stores } from '@valenced/discord/flux'
 import { instead } from '@valenced/patcher'
-import { startStatsFor, withStats } from '../../../lib/stats-ui'
-import manifest from '../manifest.json'
 import SettingsComponent from './settings'
 import { DefaultSettings } from './shared'
 import type { Settings } from './shared'
@@ -37,7 +35,6 @@ interface ChannelStoreLike {
 export default plugin<{ jsonStorage: Settings }>({
 	jsonStorage: { load: true, default: DefaultSettings },
 	start({ cleanup, jsonStorage, logger }) {
-		cleanup(startStatsFor(manifest, jsonStorage, logger))
 		const relationships = Stores.RelationshipStore as unknown as
 			| RelationshipStoreLike
 			| undefined
@@ -121,5 +118,5 @@ export default plugin<{ jsonStorage: Settings }>({
 			patch('isIgnoredForMessage', 'ignored'),
 		)
 	},
-	SettingsComponent: withStats(manifest, SettingsComponent),
+	SettingsComponent,
 })

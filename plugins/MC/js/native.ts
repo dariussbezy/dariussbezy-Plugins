@@ -14,8 +14,8 @@ declare module '@valenced/modules/native' {
 	}
 }
 
-export type MediaKey = 'playPause' | 'next' | 'previous'
-export type BridgeCommand =
+type MediaKey = 'playPause' | 'next' | 'previous'
+type BridgeCommand =
 	| MediaKey
 	| 'request'
 	| 'play'

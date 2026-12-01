@@ -2,7 +2,6 @@ import Page from '@valenced/components/Page'
 import TableRowAssetIcon from '@valenced/components/TableRowAssetIcon'
 import { Design } from '@valenced/discord/design'
 import { Linking, ScrollView } from 'react-native'
-import { StatsRow } from '../../../lib/stats-ui'
 import manifest from '../manifest.json'
 import { MediaApps, StatusOptions } from './apps'
 import { refresh, restorePlayer, useMusic } from './music'
@@ -278,7 +277,6 @@ export default function SettingsComponent() {
 					<Design.TableRowGroup title="Compact player preview">
 						<Player previewMode="compact" />
 					</Design.TableRowGroup>
-					<StatsRow />
 					<Design.TableRowGroup title="Quick guide">
 						{GUIDE.map(([label, icon, subLabel]) => (
 							<Row key={label} icon={icon} label={label} subLabel={subLabel} />

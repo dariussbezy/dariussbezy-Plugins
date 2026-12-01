@@ -105,7 +105,7 @@ const round = (value: number, digits = 2) => {
 }
 
 /** Only numbers, plugin ids and names, and hook labels such as "flux MESSAGE_CREATE": nothing the user wrote. */
-export function buildPayload() {
+function buildPayload() {
 	const minutes = Math.max(recordedMs(), 1000) / 60_000
 	const totalMs = recordedMs()
 	const plugins = [...recording.plugins.values()]

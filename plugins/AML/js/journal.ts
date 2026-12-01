@@ -46,14 +46,12 @@ function readBackup(): Backup | undefined {
 	return best
 }
 
-export type JournalState = { settings: Settings; entries: Entry[] }
+type JournalState = { settings: Settings; entries: Entry[] }
 
 type Storage = { set(data: Data, replace: true): Promise<unknown> }
 
 /** Turns whatever was saved by an older version into valid settings. */
-export function normalizeSettings(
-	saved: Partial<Settings> | undefined,
-): Settings {
+function normalizeSettings(saved: Partial<Settings> | undefined): Settings {
 	const settings = { ...DefaultSettings, ...saved }
 	if (typeof settings.ignoredIds !== 'string') settings.ignoredIds = ''
 	if (![0, 1, 7, 30].includes(settings.retentionDays))

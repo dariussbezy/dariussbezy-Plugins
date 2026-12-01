@@ -27,7 +27,7 @@ import type { TransparencyLevel } from './shared'
  * body: tint alpha of the surface colour (dark / light theme), edge: border alpha, sheen: top sheen,
  * spot: specular spot, text: strength of the soft text shadow that keeps the player text readable.
  */
-export const TransparencyTable: Record<
+const TransparencyTable: Record<
 	TransparencyLevel,
 	{
 		bodyDark: number
@@ -65,7 +65,7 @@ export const TransparencyTable: Record<
 }
 
 /** Alpha of the other layers. */
-export const TransparentAlpha = {
+const TransparentAlpha = {
 	edgeTop: 0.7,
 	chip: 0.16,
 	chipBorder: 0.28,
@@ -78,7 +78,7 @@ export const TransparentRadius = { card: 20, chip: 22 } as const
 type Rgb = [number, number, number]
 
 /** Parses `#rgb`, `#rrggbb`, `#rrggbbaa` and `rgb()/rgba()`; returns null for anything else. */
-export function parseColor(color: unknown): Rgb | null {
+function parseColor(color: unknown): Rgb | null {
 	if (typeof color !== 'string') return null
 	const text = color.trim()
 	if (text.startsWith('#')) {
@@ -100,7 +100,7 @@ export function withAlpha(color: unknown, alpha: number): string | undefined {
 	return `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha})`
 }
 
-export interface TransparentLook {
+interface TransparentLook {
 	dark: boolean
 	/** Frosted glass (blur and a white sheen) instead of clear glass. */
 	frosted: boolean
@@ -209,7 +209,7 @@ export function TransparentBlur({
 	})
 }
 
-export function buildTransparent(
+function buildTransparent(
 	theme: unknown,
 	level: TransparencyLevel,
 	frosted = true,
@@ -398,8 +398,6 @@ export function findSvg(): SvgKit | null {
 	}
 	return svgKit ?? null
 }
-
-export const svgStatus = () => (findSvg() ? 'found' : null)
 
 /** Takes the SVG kit the moment Discord loads it, and loads it right away when possible. */
 export function watchSvg() {

@@ -9,7 +9,7 @@ import type { Settings } from './shared'
 
 const Timeout = 90_000
 
-export interface ServiceResult {
+interface ServiceResult {
 	text: string
 	language: string
 }

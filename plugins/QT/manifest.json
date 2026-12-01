@@ -5,12 +5,12 @@
 	"description": "Translate messages and drafts with Google, Microsoft, DeepL or Groq AI.",
 	"author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
 	"icon": "LanguageIcon",
-	"version": "2.4.1",
+	"version": "2.4.2",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"
 		},
-		"discord": {}
+		"discord": { "version": "*" }
 	},
 	"dist": {
 		"script": "index.js"

@@ -45,7 +45,7 @@ const iconSnapshot = () => icons
 export function isMidnightSelection(state: any): boolean {
 	return state?.colors?.plugin === ProviderId
 }
-export function isMidnightIconSelection(state: any): boolean {
+function isMidnightIconSelection(state: any): boolean {
 	if (!state?.icons) return isMidnightSelection(state)
 	return state.icons.plugin === ProviderId && state.icons.pack === 'moon'
 }

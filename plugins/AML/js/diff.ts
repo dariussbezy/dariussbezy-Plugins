@@ -1,4 +1,4 @@
-export type Piece = { kind: 'same' | 'removed' | 'added'; text: string }
+type Piece = { kind: 'same' | 'removed' | 'added'; text: string }
 
 const tokens = (text: string) => text.match(/\s+|[^\s]+/g) ?? []
 

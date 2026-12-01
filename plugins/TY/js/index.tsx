@@ -1,5 +1,3 @@
-import { startStatsFor, withStats } from '../../../lib/stats-ui'
-import manifest from '../manifest.json'
 import { patchYouBar } from './inject'
 import SettingsComponent from './settings'
 import { DefaultSettings, setStorage } from './shared'
@@ -10,8 +8,7 @@ export default plugin<{ jsonStorage: Settings }>({
 		load: true,
 		default: DefaultSettings,
 	},
-	async start({ logger, cleanup, jsonStorage, plugin }) {
-		cleanup(startStatsFor(manifest, jsonStorage, logger))
+	async start({ cleanup, jsonStorage, plugin }) {
 		await jsonStorage.get()
 		setStorage(jsonStorage)
 		cleanup(() => setStorage(undefined))
@@ -20,5 +17,5 @@ export default plugin<{ jsonStorage: Settings }>({
 		// The YouBar is already rendered when the plugin starts late; it cannot be re-patched live.
 		if (plugin.startedLate) plugin.requireReload()
 	},
-	SettingsComponent: withStats(manifest, SettingsComponent),
+	SettingsComponent,
 })

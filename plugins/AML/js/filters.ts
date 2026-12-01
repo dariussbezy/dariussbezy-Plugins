@@ -203,7 +203,7 @@ interface Term {
 }
 
 /** Splits the search into terms, keeping "quoted phrases" whole; OR groups terms. */
-export function parseQuery(query: string): Term[][] {
+function parseQuery(query: string): Term[][] {
 	const tokens = query.match(/-?(\w+:)?"[^"]*"?|\S+/g) ?? []
 	const clauses: Term[][] = []
 	let joinNext = false
@@ -306,7 +306,7 @@ function termMatches(
 }
 
 /** The time window of the quick ranges and custom dates; null bounds are open. */
-export function windowOf(filter: HistoryFilter, now = Date.now()) {
+function windowOf(filter: HistoryFilter, now = Date.now()) {
 	const hour = 60 * 60 * 1000
 	switch (filter.range) {
 		case 'hour':
@@ -333,7 +333,7 @@ export function windowOf(filter: HistoryFilter, now = Date.now()) {
 	}
 }
 
-export interface FilterResult {
+interface FilterResult {
 	entries: Entry[]
 	/** Why the search could not be used, for the field's error text. */
 	error?: string

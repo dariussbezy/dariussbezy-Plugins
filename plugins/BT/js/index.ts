@@ -7,8 +7,6 @@ import { withProps } from '@valenced/modules/finders/filters'
 import { instead } from '@valenced/patcher'
 import { cloneElement, isValidElement } from 'react'
 import { Vibration } from 'react-native'
-import { startStatsFor, withStats } from '../../../lib/stats-ui'
-import manifest from '../manifest.json'
 import { applied, remember } from './log'
 import SettingsComponent from './settings'
 import { DefaultSettings } from './shared'
@@ -149,9 +147,8 @@ function adjust(
 
 export default plugin<{ jsonStorage: Settings }>({
 	jsonStorage: { load: true, default: DefaultSettings },
-	SettingsComponent: withStats(manifest, SettingsComponent),
+	SettingsComponent,
 	async start({ cleanup, jsonStorage, logger }) {
-		cleanup(startStatsFor(manifest, jsonStorage, logger))
 		// Android can start the plugin before its saved settings are read, which made the options look off.
 		await jsonStorage.get()
 		const settings = () => ({ ...DefaultSettings, ...jsonStorage.cache })

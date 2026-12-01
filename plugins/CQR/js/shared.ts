@@ -87,7 +87,7 @@ export function bindStorage(value: JsonStorage<Settings> | undefined) {
 }
 
 /** Valid spots only, without empty spots at the end. */
-export function cleanSpots(spots: unknown): (SavedEmoji | null)[] {
+function cleanSpots(spots: unknown): (SavedEmoji | null)[] {
 	const list = Array.isArray(spots)
 		? spots.map(spot =>
 				spot &&

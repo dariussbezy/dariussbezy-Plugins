@@ -2,8 +2,6 @@ import { getModules } from '@valenced/modules/finders'
 import { withName, withProps } from '@valenced/modules/finders/filters'
 import { after } from '@valenced/patcher'
 import { cloneElement, isValidElement } from 'react'
-import { startStatsFor, withStats } from '../../../lib/stats-ui'
-import manifest from '../manifest.json'
 import SettingsComponent from './settings'
 import type { ReactElement, ReactNode } from 'react'
 
@@ -24,9 +22,8 @@ function isRenderer(value: unknown): value is Renderer {
 }
 
 export default plugin({
-	SettingsComponent: withStats(manifest, SettingsComponent),
-	start({ logger, cleanup, plugin: instance }) {
-		cleanup(startStatsFor(manifest, undefined, logger))
+	SettingsComponent,
+	start({ cleanup, plugin: instance }) {
 		let active = true
 		const patched = new WeakSet<object>()
 		// One stable wrapper per original callback, so React does not see new props on every render.

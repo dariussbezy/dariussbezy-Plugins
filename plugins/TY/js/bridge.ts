@@ -27,7 +27,7 @@ function bridge(): Bridge | undefined {
 	}
 }
 
-export interface McState {
+interface McState {
 	visible: boolean
 	level: Level
 }
@@ -36,7 +36,7 @@ const isLevel = (value: unknown): value is Level =>
 	value === 'low' || value === 'medium' || value === 'high'
 
 /** Music Controls state, or null while its player is not shown (or the plugin is missing). */
-export function mcState(): McState | null {
+function mcState(): McState | null {
 	try {
 		const mc = bridge()?.mc
 		if (mc?.visible === true && isLevel(mc.level))

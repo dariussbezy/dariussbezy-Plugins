@@ -29,7 +29,7 @@ const PROTECTED =
 	/```[\s\S]*?```|`[^`\n]+`|<a?:\w+:\d+>|<[@#][!&]?\d+>|<t:-?\d+(?::[A-Za-z])?>|https?:\/\/[^\s<>]+/g
 const PLACEHOLDER = /§\s*\d+\s*§/g
 
-export interface TranslateResult {
+interface TranslateResult {
 	text: string
 	src: string
 	same?: boolean
@@ -514,19 +514,6 @@ export function translate(
 					.slice(0, 100)
 			: []
 	const chain = usableProviders(settings)
-	const _key = JSON.stringify([
-		chain,
-		pretty,
-		sl,
-		tl,
-		settings.protectedWords
-			.map(word => word.toLowerCase().trim())
-			.filter(Boolean)
-			.sort()
-			.join(','),
-		rules.map(rule => [rule.word, rule.language]),
-		text,
-	])
 	const since = currentGeneration()
 	const record = (result: TranslateResult) => {
 		if (since === currentGeneration())

@@ -6,23 +6,24 @@ import {
 	registerSettingsItem,
 } from '@valenced/discord/modules/settings'
 import { createElement } from 'react'
-import { startStatsFor, withStats } from '../../../lib/stats-ui'
-import manifest from '../manifest.json'
 import { DefaultAiSettings } from './ai'
 import { install, state } from './monitor'
 import SettingsComponent from './settings'
 import type { AiSettings } from './ai'
+import type { AiStorage } from './review'
 
 /** The row under Valenced, Plugins and Themes in Discord's settings. */
 const SettingsKey = 'DARIUSS_PERFORMANCE_MONITOR'
-const Settings = withStats(manifest, SettingsComponent)
 /** The plugin's storage, for the page opened from that row. */
-let screenStorage: unknown
+let screenStorage: AiStorage | undefined
 function PerformanceIcon() {
 	return createElement(TableRowAssetIcon, { name: 'AnalyticsIcon' })
 }
 function SettingsScreen() {
-	return createElement(Settings, { api: { jsonStorage: screenStorage } })
+	return createElement(
+		SettingsComponent,
+		screenStorage ? { api: { jsonStorage: screenStorage } } : {},
+	)
 }
 
 export default plugin<{ jsonStorage: AiSettings }>({
@@ -34,11 +35,7 @@ export default plugin<{ jsonStorage: AiSettings }>({
 		state.startedLate = plugin.startedLate
 		cleanup(install(unscoped))
 	},
-	// Valenced registers the settings page when it sees a plugin become started. Without a start
-	// lifecycle that happens at once during boot, before its settings screen listens, so the page
-	// would not open. An empty start lets the status change arrive a tick later, like other plugins.
-	async start({ logger, cleanup, jsonStorage }) {
-		cleanup(startStatsFor(manifest, jsonStorage, logger))
+	async start({ cleanup, jsonStorage }) {
 		const saved = await jsonStorage.get()
 		// Light mode is a saved choice: apply it as soon as the settings are read.
 		state.sampleEvery = saved?.lightMode ? 10 : 1
@@ -63,5 +60,5 @@ export default plugin<{ jsonStorage: AiSettings }>({
 			}),
 		)
 	},
-	SettingsComponent: Settings,
+	SettingsComponent,
 })

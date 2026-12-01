@@ -8,7 +8,7 @@ import type { Level } from './shared'
  * the same level has to look the same on the player card and on the YouBar, so the numbers, the surface
  * tint and the light border/highlight rule are copied one to one.
  */
-export interface LevelLook {
+interface LevelLook {
 	/** Alpha of the tinted body (the surface colour of the theme), per theme. High = most see-through. */
 	body: { dark: number; light: number }
 	/** Alpha of the 1px light border. */

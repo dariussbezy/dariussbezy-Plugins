@@ -1,7 +1,5 @@
 import { onAnyFluxEventDispatched } from '@valenced/discord/flux'
 import { AppState } from 'react-native'
-import { startStats } from '../../../lib/stats'
-import manifest from '../manifest.json'
 import {
 	configureAlerts,
 	confirm,
@@ -91,7 +89,7 @@ export default plugin<{ jsonStorage: Data }>({
 		load: true,
 		default: { settings: DefaultSettings, entries: [], recent: [] },
 	},
-	async start({ logger, jsonStorage, cleanup, plugin: instance }) {
+	async start({ jsonStorage, cleanup, plugin: instance }) {
 		const report = (error: unknown) => instance.reportError(error)
 		const providers = new Set<InlineProvider>()
 		const entryListeners = new Set<(entry: Entry) => void>()
@@ -290,16 +288,6 @@ export default plugin<{ jsonStorage: Data }>({
 			}
 		}, 3000)
 		cleanup(() => clearTimeout(catchUp))
-
-		cleanup(
-			startStats(
-				{
-					manifest,
-					settings: () => journal.state().settings,
-				},
-				logger,
-			),
-		)
 
 		let previous = journal.state()
 		cleanup(

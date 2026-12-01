@@ -1,6 +1,6 @@
 /** A timed recording of plugin activity, kept apart from the running totals so Reset does not touch it. */
 
-export interface RecSite {
+interface RecSite {
 	label: string
 	calls: number
 	ms: number
@@ -9,10 +9,10 @@ export interface RecSite {
 }
 
 /** A plugin is named as the cause of a stall when its hooks took this share of it, and at least MIN_CAUSE_MS. */
-export const CAUSE_SHARE = 0.25
-export const MIN_CAUSE_MS = 10
+const CAUSE_SHARE = 0.25
+const MIN_CAUSE_MS = 10
 
-export interface StallDetail {
+interface StallDetail {
 	ms: number
 	hookMs: number
 	fluxMs: number
@@ -56,7 +56,7 @@ export function tally(
 	}
 }
 
-export interface RecPlugin {
+interface RecPlugin {
 	id: string
 	calls: number
 	ms: number
@@ -67,11 +67,11 @@ export interface RecPlugin {
 	buckets: number[]
 }
 
-export type RecordingStatus = 'idle' | 'recording' | 'finished'
+type RecordingStatus = 'idle' | 'recording' | 'finished'
 
 export const BUCKET_MS = 10_000
 /** Longest recording; keeps the buckets and the request small. */
-export const MAX_RECORDING_MS = 30 * 60_000
+const MAX_RECORDING_MS = 30 * 60_000
 
 const KEY = Symbol.for('dariuss.performance-monitor.recording')
 

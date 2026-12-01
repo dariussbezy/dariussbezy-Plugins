@@ -2,7 +2,6 @@ import Page from '@valenced/components/Page'
 import { Design } from '@valenced/discord/design'
 import * as React from 'react'
 import { ScrollView } from 'react-native'
-import { StatsRow } from '../../../lib/stats-ui'
 import manifest from '../manifest.json'
 import { DefaultLook, Limits, readLook, refreshColors, writeLook } from './look'
 import palette from './palette.json'
@@ -137,7 +136,6 @@ export default function Settings({ api }: any) {
 							),
 						)
 					: null,
-				h(StatsRow, null),
 				h(
 					TableRowGroup,
 					{ title: 'Quick guide', children: null },

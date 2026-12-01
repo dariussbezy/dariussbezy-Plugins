@@ -14,7 +14,7 @@ export type ControlAction =
 	| 'shuffle'
 	| 'repeat'
 export type SearchAction = 'now' | 'next' | 'queue'
-export type SearchOutcome = 'played' | 'queued'
+type SearchOutcome = 'played' | 'queued'
 
 export interface Playback {
 	id: string
@@ -39,7 +39,7 @@ export interface SearchTrack {
 	artwork: string | null
 }
 
-export interface SpotifyState {
+interface SpotifyState {
 	playback: Playback | null
 	status: string
 	busy: boolean

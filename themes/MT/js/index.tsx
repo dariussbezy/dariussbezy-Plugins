@@ -1,6 +1,5 @@
 /// <reference types="@valenced/themes-api" />
 
-import { startStatsFor, withStats } from '../../../lib/stats-ui'
 import manifest from '../manifest.json'
 import { applyLook, readLook, refreshColors } from './look'
 import palette from './palette.json'
@@ -68,15 +67,11 @@ export default plugin<{ jsonStorage: Record<string, never> }>({
 	async init() {
 		Settings = (await import('./settings')).default
 	},
-	async start({ logger, jsonStorage, cleanup, plugin: instance }) {
-		cleanup(startStatsFor(manifest, jsonStorage, logger))
+	async start({ cleanup, plugin: instance }) {
 		void refreshColors(manifest.id, palette)
 		const { startAppearance } = await import('./layout')
 		cleanup(startAppearance((error: unknown) => instance.reportError(error)))
 		if (instance.startedLate) instance.requireReload()
 	},
-	SettingsComponent: withStats(manifest, props =>
-		// Rendered as its own component, so its hooks never mix with the wrapper's.
-		Settings ? <Settings {...props} /> : null,
-	),
+	SettingsComponent: props => (Settings ? <Settings {...props} /> : null),
 })

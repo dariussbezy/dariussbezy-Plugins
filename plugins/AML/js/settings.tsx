@@ -6,7 +6,6 @@ import { Design } from '@valenced/discord/design'
 import { Stores } from '@valenced/discord/flux'
 import { useState, useSyncExternalStore } from 'react'
 import { Image, Platform, ScrollView, View } from 'react-native'
-import { StatsButton } from '../../../lib/stats-ui'
 import manifest from '../manifest.json'
 import { MaxCacheSize, MinCacheSize } from './engine'
 import { ColorRows, Swatch } from './history'
@@ -23,7 +22,7 @@ import type {
 	Settings,
 } from './types'
 
-export type Controller = {
+type Controller = {
 	journal: Journal
 	HistoryView: ComponentType<HistoryViewProps>
 	ignored(): { id: string; scope: IgnoreScope | undefined; name: string }[]
@@ -81,7 +80,7 @@ const IosChoices: [IosHighlight, string][] = [
 	['blurple', 'Blurple'],
 ]
 /** What each iPhone choice looks like, for the preview. */
-export const IosHex: Record<IosHighlight, string> = {
+const IosHex: Record<IosHighlight, string> = {
 	red: '#ED4245',
 	yellow: '#F0B232',
 	blurple: '#5865F2',
@@ -541,7 +540,6 @@ function Screens({
 							/>
 						))}
 					</Design.TableRadioGroup>
-					<StatsButton manifest={manifest} settings={() => settings} />
 					<Design.TableRowGroup title="Quick guide">
 						<Design.TableRow
 							icon={icon('CircleInformationIcon')}

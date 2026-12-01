@@ -1,7 +1,5 @@
 import { getModuleWithImportedPath } from '@valenced/discord/utils/modules/finders'
 import { after } from '@valenced/patcher'
-import { startStatsFor, withStats } from '../../../lib/stats-ui'
-import manifest from '../manifest.json'
 import SettingsComponent from './settings'
 
 /** Discord's server onboarding screens, found by their source path. */
@@ -31,9 +29,8 @@ const ONBOARDING_WAITS = new Set([2000, 3000, 3600])
 type Render = Record<string, (...args: never[]) => unknown>
 
 export default plugin({
-	SettingsComponent: withStats(manifest, SettingsComponent),
+	SettingsComponent,
 	start({ cleanup, logger }) {
-		cleanup(startStatsFor(manifest, undefined, logger))
 		let lastRender = 0
 		const patched = new WeakSet<object>()
 

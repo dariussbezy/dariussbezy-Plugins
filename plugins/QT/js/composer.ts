@@ -144,8 +144,6 @@ function selectedRange(text: string) {
 	return range
 }
 
-export const getDraftText = () => readInput()
-export const getDraftSelection = () => selectedRange(readInput())
 export const hasSelection = () => selectedRange(readInput()) !== null
 
 /* ----------------------------- per-chat languages ---------------------------- */

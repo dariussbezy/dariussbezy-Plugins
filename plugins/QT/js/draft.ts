@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
 /** Languages a draft is translated with while the composer's Translate button is active. */
-export interface DraftJob {
+interface DraftJob {
 	tl: string
 	sl: string
 	/** Translate once with these languages, then go back to `resume`. */

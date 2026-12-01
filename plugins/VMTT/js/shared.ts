@@ -1,5 +1,5 @@
 export type ProviderId = 'server' | 'groq'
-export type AutoMode = 'off' | 'dms' | 'all'
+type AutoMode = 'off' | 'dms' | 'all'
 
 export interface Settings {
 	provider: ProviderId

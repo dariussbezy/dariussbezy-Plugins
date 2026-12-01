@@ -11,7 +11,7 @@ export const ProviderLabels: Record<Provider, string> = {
 }
 
 /** Services that need the user's own API key; without one they are skipped. */
-export const KEYED_PROVIDERS: readonly Provider[] = ['deepl', 'groq']
+const KEYED_PROVIDERS: readonly Provider[] = ['deepl', 'groq']
 /** Services with an API key first, then the keyless ones. */
 export const DEFAULT_PROVIDER_ORDER: readonly Provider[] = [
 	'deepl',

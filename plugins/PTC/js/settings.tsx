@@ -5,7 +5,6 @@ import { Tokens } from '@valenced/discord/common/tokens'
 import { Design } from '@valenced/discord/design'
 import { Component, useState } from 'react'
 import { Linking, ScrollView, View } from 'react-native'
-import { StatsRow } from '../../../lib/stats-ui'
 import manifest from '../manifest.json'
 import { parseHex, suggest } from './color'
 import { applyColors, readBanner, readProfile } from './discord'
@@ -538,7 +537,6 @@ function Content({
 						</>
 					)}
 
-					<StatsRow />
 					<Design.Text
 						variant="text-xs/normal"
 						color="text-muted"
