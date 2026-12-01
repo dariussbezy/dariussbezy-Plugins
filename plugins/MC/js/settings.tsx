@@ -88,7 +88,7 @@ const GUIDE: [string, string, string][] = [
 	[
 		'Setting up the app',
 		'DownloadIcon',
-		'Install the Music Controls app, open it and turn on notification access. On Android 13 and newer, if the switch is greyed out, open App info for Music Controls, tap ⋮, choose Allow restricted settings and try again.',
+		'Install the Music Controls app and open it: it walks you through each step and shows a check mark when one is done. If Android says notification access is a restricted setting, open App info for Music Controls, tap ⋮, choose Allow restricted settings and turn it on again. When a new version of the app is out, the app offers it.',
 	],
 	[
 		'Automatic hiding',

@@ -18,6 +18,7 @@ type MediaKey = 'playPause' | 'next' | 'previous'
 type BridgeCommand =
 	| MediaKey
 	| 'request'
+	| 'latest'
 	| 'play'
 	| 'pause'
 	| 'seek'

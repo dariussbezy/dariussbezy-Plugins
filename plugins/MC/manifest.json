@@ -9,7 +9,7 @@
 		"zaveqo <879393496627306587>"
 	],
 	"icon": "MusicIcon",
-	"version": "2.3.1",
+	"version": "2.3.2",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"

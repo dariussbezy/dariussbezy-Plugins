@@ -81,7 +81,11 @@ const ACTION_PREVIOUS = 16
 const ACTION_NEXT = 32
 const ACTION_SEEK = 256
 const POLL_MS = 1000
-const BACKGROUND_POLL_MS = 5000
+/** In the background only the listening status needs the state, and it changes at most every 15 seconds. */
+const BACKGROUND_POLL_MS = 15_000
+/** The newest version of the Music Controls app; the app has no internet access, so it learns it from here. */
+const APP_VERSION_URL =
+	'https://raw.githubusercontent.com/dariussbezy/Music-Controls/main/app/version.json'
 const IDLE_HIDE_MS = 5 * 60 * 1000
 /** Keeps an optimistic change visible until the player reports it, or this long. */
 const OPTIMISTIC_MS = 2500
@@ -412,6 +416,17 @@ export function openPlayer(playback: Playback) {
 	if (url) Linking.openURL(url).catch(() => {})
 }
 
+/** Passes the newest app version to the Music Controls app, which then offers the update itself. */
+async function tellAppLatestVersion() {
+	try {
+		const response = await fetch(APP_VERSION_URL)
+		const { versionCode } = (await response.json()) as { versionCode?: unknown }
+		if (typeof versionCode === 'number') await command('latest', versionCode)
+	} catch {
+		// Offline or GitHub unreachable: the next start tries again.
+	}
+}
+
 /** Starts Spotify and, on Android, polls the Music Controls app while Discord is in the foreground. */
 export function startMusic(): () => void {
 	const stops = [startSpotify(), subscribeSpotify(combine)]
@@ -435,6 +450,7 @@ export function startMusic(): () => void {
 		}
 		follow(AppState.currentState)
 		const sub = AppState.addEventListener('change', follow)
+		void tellAppLatestVersion()
 		stops.push(() => {
 			halt()
 			sub.remove()
