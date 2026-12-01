@@ -6,10 +6,6 @@ It times every patch, JSX hook, Flux event handler and module callback a plugin 
 
 Keep it enabled and reload Discord so it starts before the other plugins. With Developer Mode on, startup times and plugin names are shown as well. Only JavaScript time is measured, not native rendering or network.
 
-## Battery per plugin
-
-Since the phone was last unplugged, the battery used while Discord was open is split between plugins by how long each kept the JS thread busy: a plugin busy for 2% of that time gets about 2% of that battery. It is an estimate: phones only report battery use per app, and network use and the screen cannot be split per plugin. The level comes from Discord's own device state (Android and iOS). A session starts over when the phone has been charged, and the previous one is kept for comparison.
-
 ## Finding what causes stalls
 
 - **Stall analysis**: when the JS thread is busy for over 100 ms, the time is split into plugin code, Discord's own Flux handling, freeing memory (garbage collection, from the engine's own counters) and the rest (React rendering, Discord's own timers, native events). It names the plugins that took most of it, and the slowest single call. The split is an estimate.

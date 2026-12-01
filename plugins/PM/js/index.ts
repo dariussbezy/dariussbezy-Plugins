@@ -9,7 +9,6 @@ import { createElement } from 'react'
 import { startStatsFor, withStats } from '../../../lib/stats-ui'
 import manifest from '../manifest.json'
 import { DefaultAiSettings } from './ai'
-import { startBattery } from './battery'
 import { install, state } from './monitor'
 import SettingsComponent from './settings'
 import type { AiSettings } from './ai'
@@ -40,12 +39,6 @@ export default plugin<{ jsonStorage: AiSettings }>({
 	// would not open. An empty start lets the status change arrive a tick later, like other plugins.
 	async start({ logger, cleanup, jsonStorage }) {
 		cleanup(startStatsFor(manifest, jsonStorage, logger))
-		// Battery readings for the per-plugin estimate, while Discord is open.
-		try {
-			cleanup(startBattery())
-		} catch (error) {
-			logger.error('Battery estimate could not start:', error)
-		}
 		const saved = await jsonStorage.get()
 		// Light mode is a saved choice: apply it as soon as the settings are read.
 		state.sampleEvery = saved?.lightMode ? 10 : 1

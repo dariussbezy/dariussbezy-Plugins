@@ -1,3 +1,4 @@
+import TableRowAssetIcon from '@valenced/components/TableRowAssetIcon'
 import { ToastActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
 import { Clipboard } from '@valenced/externals/react-native-clipboard'
@@ -150,6 +151,7 @@ export function Measuring({ storage }: { storage?: AiStorage }) {
 			/>
 			{storage && (
 				<Design.TableSwitchRow
+					icon={<TableRowAssetIcon name="SparklesIcon" />}
 					label="Light mode"
 					subLabel="Times only one call in ten, which lowers the monitor's own cost. Totals become estimates; the longest call is still exact."
 					value={light}

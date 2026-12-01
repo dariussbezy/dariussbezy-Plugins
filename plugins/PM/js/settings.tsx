@@ -7,7 +7,6 @@ import { ScrollView } from 'react-native'
 import { StatsRow } from '../../../lib/stats-ui'
 import manifest from '../manifest.json'
 import { HookedFunctions, Measuring, Runs, StallAnalysis } from './analysis'
-import { BatteryUse } from './battery-view'
 import {
 	activeSites,
 	attribution,
@@ -150,6 +149,9 @@ function report(list: Stats[]) {
 	return lines.join('\n')
 }
 
+/** Adv. Message Logger: it handles every message, so its time is expected to be high. */
+const MESSAGE_LOGGER = 'dariuss.advanced-message-logger'
+
 /** A plugin's row and, when open, the rows of its busiest hooks: plain rows, so the group lays them out. */
 function pluginRows(entry: Stats, open: boolean, toggle: (id: string) => void) {
 	const rows = [
@@ -161,6 +163,15 @@ function pluginRows(entry: Stats, open: boolean, toggle: (id: string) => void) {
 			onPress={() => toggle(entry.id)}
 		/>,
 	]
+	if (entry.id === MESSAGE_LOGGER)
+		rows.push(
+			<Row
+				key={`${entry.id}|note`}
+				icon="CircleInformationIcon"
+				label="High use is normal here"
+				subLabel="Adv. Message Logger saves every message, edit and deletion as it arrives, so it is expected to take more time than other plugins. This is normal for a message logger."
+			/>,
+		)
 	if (!open) return rows
 	const sites = activeSites(entry).slice(0, SITES_SHOWN)
 	for (const site of sites) {
@@ -348,7 +359,6 @@ function SettingsPage({ storage }: { storage?: AiStorage }) {
 							}}
 						/>
 					</Design.TableRowGroup>
-					<BatteryUse />
 					<StallAnalysis />
 					<Measuring storage={storage} />
 					<Design.TableRadioGroup

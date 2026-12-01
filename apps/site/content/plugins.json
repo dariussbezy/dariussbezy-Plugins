@@ -35,7 +35,7 @@
 			"note": "Profile theme colors are a Nitro feature: the plugin only works for Nitro Boost subscribers."
 		},
 		"dariuss.midnight-theme": { "category": "look", "icon": "moon", "hue": 228, "tags": ["Theme", "Figtree font"] },
-		"dariuss.performance-monitor": { "category": "tools", "icon": "gauge", "hue": 12, "tags": ["Battery estimate"] },
+		"dariuss.performance-monitor": { "category": "tools", "icon": "gauge", "hue": 12, "tags": ["Stall analysis"] },
 		"dariuss.no-onboarding-delay": { "category": "tools", "icon": "timer", "hue": 175, "tags": [] }
 	}
 }
