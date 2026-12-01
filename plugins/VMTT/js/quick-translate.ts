@@ -16,11 +16,14 @@ interface Translation {
 /** Optional integration exposed by the Quick Translate plugin. */
 interface Bridge {
 	isActive(): boolean
-	getMessageActions(message: {
-		id: string
-		channel_id: string
-		content: string
-	}): MenuAction[]
+	getMessageActions(
+		message: {
+			id: string
+			channel_id: string
+			content: string
+		},
+		everyState?: boolean,
+	): MenuAction[]
 	getMessageTranslation?(id: string): Translation | undefined
 	detectLanguage?(
 		text: string,
@@ -41,13 +44,19 @@ function bridge() {
 	} catch {}
 }
 
-export function translationActions(transcript: Transcript): MenuAction[] {
+export function translationActions(
+	transcript: Pick<Transcript, 'id' | 'channelId' | 'text'>,
+	everyState = false,
+): MenuAction[] {
 	try {
-		const actions = bridge()?.getMessageActions({
-			id: transcript.id,
-			channel_id: transcript.channelId,
-			content: transcript.text,
-		})
+		const actions = bridge()?.getMessageActions(
+			{
+				id: transcript.id,
+				channel_id: transcript.channelId,
+				content: transcript.text,
+			},
+			everyState,
+		)
 		return Array.isArray(actions) ? actions : []
 	} catch {
 		return []

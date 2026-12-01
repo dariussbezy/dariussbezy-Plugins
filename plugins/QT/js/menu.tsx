@@ -38,9 +38,13 @@ const transcriptOf = (id: string) =>
 		globalThis as { __valencedVoiceTranscriptBridge?: VoiceBridge }
 	).__valencedVoiceTranscriptBridge?.getTranscript?.(id)
 
-/** The translate actions offered for a message (or a voice message transcript). */
+/**
+ * The translate actions offered for a message (or a voice message transcript). With `everyState`
+ * the buttons of every state are listed (translated or not), for Message Actions' scan.
+ */
 export function messageActions(
 	message: Message & { __trBase?: unknown },
+	everyState = false,
 ): MenuAction[] {
 	const id = String(message.id)
 	const transcript = transcriptOf(id)
@@ -55,19 +59,19 @@ export function messageActions(
 	const saved = getTranslation(id)
 	const { targetIn } = getSettings()
 
-	const actions: MenuAction[] = [
-		saved
-			? {
-					key: 'qt-original',
-					label: 'Show original message',
-					press: () => showOriginal(target),
-				}
-			: {
-					key: 'qt-translate',
-					label: `Translate to ${languageName(targetIn)}`,
-					press: () => void translateMessage(target, targetIn),
-				},
-	]
+	const actions: MenuAction[] = []
+	if (saved || everyState)
+		actions.push({
+			key: 'qt-original',
+			label: 'Show original message',
+			press: () => showOriginal(target),
+		})
+	if (!saved || everyState)
+		actions.push({
+			key: 'qt-translate',
+			label: `Translate to ${languageName(targetIn)}`,
+			press: () => void translateMessage(target, targetIn),
+		})
 	if (channelOf(message))
 		actions.push({
 			key: BULK_KEY,
@@ -79,11 +83,11 @@ export function messageActions(
 		label: 'Translate to...',
 		press: () => openTranslateSheet({ kind: 'messages', messages: [target] }),
 	})
-	if (saved)
+	if (saved || everyState)
 		actions.push({
 			key: 'qt-copy',
 			label: 'Copy translation',
-			press: () => copyText(saved.translated),
+			press: () => copyText(saved?.translated ?? ''),
 		})
 	return actions
 }
@@ -134,6 +138,9 @@ function injectActions(
 	return walk(tree)
 }
 
+/** Set by Message Actions on the sheet it builds to learn every button; it never opens. */
+const ProbeKey = '__messageActionsProbe'
+
 /** Adds the translate actions to the message long-press sheet. */
 export function patchMessageMenu({ cleanup }: Ctx) {
 	cleanup(
@@ -141,12 +148,12 @@ export function patchMessageMenu({ cleanup }: Ctx) {
 			const [sheet, key, context] = args as unknown as [
 				Promise<{ default: unknown }>,
 				string,
-				{ message?: Message },
+				{ message?: Message; [ProbeKey]?: unknown },
 			]
 			if (key !== MENU_KEY || !context?.message || !sheet?.then) return args
 			// Voice messages get these actions from Voice Messages To Text.
 			if (transcriptOf(String(context.message.id))) return args
-			const actions = messageActions(context.message)
+			const actions = messageActions(context.message, ProbeKey in context)
 			if (!actions.length) return args
 			args[0] = sheet.then(module => {
 				if (!isRunning() || typeof module.default !== 'function') return module
