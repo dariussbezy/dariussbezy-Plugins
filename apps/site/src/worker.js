@@ -750,7 +750,8 @@ export default {
 		} catch (error) {
 			if (error instanceof HttpError) return fail(error.message, error.status)
 			console.error(error)
-			return fail('Something went wrong on the server. Try again in a moment.', 500)
+			// The reason is a database or code message (never a secret), so a failure can be diagnosed from the page.
+			return json({ error: 'Something went wrong on the server. Try again in a moment.', reason: String(error?.message ?? error).slice(0, 300) }, 500)
 		}
 	},
 }
