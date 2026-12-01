@@ -55,6 +55,9 @@
     },
     "dariuss.profile-colors-picker": {
       "latest": "1.6.3"
+    },
+    "dariuss.image-editor": {
+      "latest": "1.0.0"
     }
   }
 }
