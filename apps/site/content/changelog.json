@@ -1,0 +1,61 @@
+[
+	{
+		"date": "2026-11-30",
+		"title": "Profile Colors Picker, filters and fewer lost messages",
+		"new": [
+			{
+				"id": "dariuss.profile-colors-picker",
+				"version": "1.6.2",
+				"text": "Nitro Boost subscribers only. Pick your profile's two theme colors by hand, from ready-made pairs, from your banner, or with AI (Groq), with a Now/New preview."
+			}
+		],
+		"updated": [
+			{
+				"id": "dariuss.advanced-message-logger",
+				"version": "3.1.0",
+				"text": "Much better history filters: search with \"phrases\", -exclude, OR, from:, in:, server:, is:, has: and dates; quick time ranges; servers or DMs; people, bots or only you; must have a link, media, embed, sticker, ping or reply; sorting; top authors and channels; regex, match case and whole words. Far fewer lost messages: a bigger journal, messages you only viewed are remembered, deletions and edits made while Discord was closed are caught, and a backup file protects the journal."
+			},
+			{
+				"id": "dariuss.bulk-downloads",
+				"version": "1.3.0",
+				"text": "Photos, videos and files of forwarded messages can be downloaded too."
+			},
+			{
+				"id": "dariuss.better-toasts",
+				"version": "1.1.2",
+				"text": "Durations shorter than Discord's 5 seconds now really close on time, pause on touch works again, and empty toasts can no longer break the toast area."
+			},
+			{
+				"id": "dariuss.jump-to-ping",
+				"version": "2.3.1",
+				"text": "Chats are checked fully before they leave the list when @everyone or roles are excluded, faster search, and more reliable jumps to old pings."
+			},
+			{
+				"id": "dariuss.message-actions",
+				"version": "1.2.0",
+				"text": "Finds the buttons of every plugin and every kind of message without you long-pressing first, and arranges other plugins' buttons too."
+			},
+			{
+				"id": "dariuss.music-controls",
+				"version": "2.3.0",
+				"text": "Works with any music app on Android (ArchiveTune, Metrolist, Deezer, modded YouTube Music...) with a media apps list and an Any media switch. Custom status: Listening to, Playing or Watching, with your own name and lines. Only the buttons the playing app supports are shown, and Search appears for Spotify, playing or paused. Waves and frosted glass show right after a restart, with a new frosted look on Android and iOS. Fits the side column on tablets."
+			},
+			{
+				"id": "dariuss.no-tap-mention",
+				"version": "2.2.1",
+				"text": "Lighter on long chats."
+			},
+			{
+				"id": "dariuss.performance-monitor",
+				"version": "1.4.0",
+				"text": "Battery use per plugin since you unplugged the phone (an estimate), timers and memory cleanup counted per plugin, and a memory row with advice."
+			},
+			{
+				"id": "dariuss.midnight-theme",
+				"version": "3.0.1",
+				"text": "Statistics update only."
+			}
+		],
+		"all": "One statistics report per device instead of one per plugin, and plugin errors are reported so bugs get fixed faster. Never your token, messages or keys."
+	}
+]

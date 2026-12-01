@@ -1,0 +1,32 @@
+{
+	// plugins.dariussbezy.fun. Cloudflare builds this folder on every push to main
+	// (build command: node scripts/build.mjs, deploy command: npx wrangler deploy).
+	"$schema": "https://unpkg.com/wrangler/config-schema.json",
+	"name": "dariuss-plugins-site",
+	"main": "src/worker.js",
+	"compatibility_date": "2025-09-01",
+	"assets": {
+		"directory": "./dist",
+		"binding": "ASSETS",
+		"html_handling": "drop-trailing-slash",
+		"not_found_handling": "404-page",
+		// Only these paths run the worker; everything else is a free static file.
+		"run_worker_first": ["/api/*", "/feedback/*"]
+	},
+	"routes": [{ "pattern": "plugins.dariussbezy.fun", "custom_domain": true }],
+	"d1_databases": [
+		{
+			// The same database as the plugin statistics (plugin-stats).
+			"binding": "DB",
+			"database_name": "plugin-stats",
+			"database_id": "PASTE-THE-PLUGIN-STATS-DATABASE-ID"
+		}
+	],
+	"vars": {
+		"OWNER_ID": "908767091522420817"
+	},
+	// DISCORD_CLIENT_ID (variable) and DISCORD_CLIENT_SECRET (secret) are set in the Cloudflare
+	// dashboard, so deploys keep them.
+	"keep_vars": true,
+	"observability": { "enabled": true }
+}

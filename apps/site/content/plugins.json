@@ -1,0 +1,41 @@
+{
+	"categories": [
+		{ "id": "messages", "name": "Messages and chat" },
+		{ "id": "media", "name": "Music and media" },
+		{ "id": "look", "name": "Look and feel" },
+		{ "id": "tools", "name": "Tools" }
+	],
+	"featured": ["dariuss.music-controls", "dariuss.advanced-message-logger", "dariuss.quick-translate"],
+	"plugins": {
+		"dariuss.advanced-message-logger": { "category": "messages", "icon": "logger", "hue": 222, "tags": ["Local only", "Filters"] },
+		"dariuss.ghost-ping-logger": { "category": "messages", "icon": "ghost", "hue": 268, "tags": ["Needs Adv. Message Logger"] },
+		"dariuss.jump-to-ping": { "category": "messages", "icon": "at", "hue": 205, "tags": ["YouBar button"] },
+		"dariuss.no-tap-mention": { "category": "messages", "icon": "person-off", "hue": 246, "tags": [] },
+		"dariuss.quick-translate": { "category": "messages", "icon": "translate", "hue": 190, "tags": ["Google", "DeepL", "Groq AI"] },
+		"dariuss.voice-messages-to-text": { "category": "messages", "icon": "mic", "hue": 330, "tags": ["Free server or Groq"] },
+		"dariuss.no-delete-confirmation": { "category": "messages", "icon": "trash", "hue": 350, "tags": [] },
+		"dariuss.message-actions": { "category": "messages", "icon": "sliders", "hue": 230, "tags": [] },
+		"dariuss.custom-quick-reactions": { "category": "messages", "icon": "smile", "hue": 42, "tags": ["Per server"] },
+		"dariuss.show-blocked": { "category": "messages", "icon": "eye", "hue": 280, "tags": [] },
+		"dariuss.bulk-downloads": { "category": "media", "icon": "download", "hue": 160, "tags": [] },
+		"dariuss.music-controls": {
+			"category": "media",
+			"icon": "music",
+			"hue": 150,
+			"tags": ["Spotify", "Any app on Android"],
+			"note": "Spotify works on Android and iOS. Other music apps need the Music Controls companion app, which is Android only."
+		},
+		"dariuss.transparent-youbar": { "category": "look", "icon": "layers", "hue": 214, "tags": ["Pairs with Music Controls"] },
+		"dariuss.better-toasts": { "category": "look", "icon": "bell", "hue": 36, "tags": [] },
+		"dariuss.profile-colors-picker": {
+			"category": "look",
+			"icon": "palette",
+			"hue": 300,
+			"tags": ["Nitro Boost only", "AI"],
+			"note": "Profile theme colors are a Nitro feature: the plugin only works for Nitro Boost subscribers."
+		},
+		"dariuss.midnight-theme": { "category": "look", "icon": "moon", "hue": 228, "tags": ["Theme", "Figtree font"] },
+		"dariuss.performance-monitor": { "category": "tools", "icon": "gauge", "hue": 12, "tags": ["Battery estimate"] },
+		"dariuss.no-onboarding-delay": { "category": "tools", "icon": "timer", "hue": 175, "tags": [] }
+	}
+}

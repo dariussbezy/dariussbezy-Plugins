@@ -1,0 +1,649 @@
+// Builds the site into dist/: the pages, the plugin catalog, index.json and the plugin zips.
+// Cloudflare runs this on every push to main, so a release updates the site by itself.
+//
+//   node scripts/build.mjs                 reads the repository two folders up
+//   REPO=/path/to/clone node scripts/build.mjs
+
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { ICONS, icon } from './icons.mjs'
+import { markdown } from './markdown.mjs'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const site = resolve(here, '..')
+const repo = resolve(process.env.REPO ?? join(site, '..', '..'))
+const out = join(site, 'dist')
+const SITE = process.env.SITE_URL ?? 'https://plugins.dariussbezy.fun'
+const GITHUB = 'https://github.com/dariussbezy/dariussbezy-Plugins'
+const DISCORD = 'https://discord.com/channels/1488282667781980220/1569771096733909053'
+
+const readJson = path => JSON.parse(readFileSync(path, 'utf8'))
+const esc = value =>
+	String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+const slugOf = name =>
+	name
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-|-$/g, '')
+
+/* ---------- read the repository ---------- */
+
+const index = readJson(join(repo, 'index.json'))
+const content = readJson(join(site, 'content', 'plugins.json'))
+const changelog = readJson(join(site, 'content', 'changelog.json'))
+
+const folders = new Map()
+for (const group of ['plugins', 'themes']) {
+	const root = join(repo, group)
+	if (!existsSync(root)) continue
+	for (const name of readdirSync(root)) {
+		const manifest = join(root, name, 'manifest.json')
+		if (existsSync(manifest)) folders.set(readJson(manifest).id, { dir: join(root, name), path: `${group}/${name}`, manifest: readJson(manifest) })
+	}
+}
+
+const people = text => {
+	const match = String(text).match(/^([^<(]+?)\s*(?:<(\d+)>)?\s*(?:\((https?:[^\s)]+)[^)]*\))?/)
+	return { name: match?.[1]?.trim() ?? text, url: match?.[3] ?? null }
+}
+
+const plugins = Object.entries(index.plugins).map(([id, entry]) => {
+	const extra = content.plugins[id] ?? {}
+	const folder = folders.get(id)
+	const latest = entry.channels.latest
+	const versions = Object.entries(entry.versions)
+		.map(([version, v]) => ({ version, size: v.size, file: basename(v.url) }))
+		.reverse()
+	let readme = ''
+	if (folder && existsSync(join(folder.dir, 'README.md'))) readme = readFileSync(join(folder.dir, 'README.md'), 'utf8')
+	return {
+		id,
+		name: entry.name,
+		slug: slugOf(entry.name),
+		description: entry.description,
+		version: latest,
+		size: entry.versions[latest]?.size ?? 0,
+		versions,
+		category: extra.category ?? 'tools',
+		icon: extra.icon ?? 'puzzle',
+		hue: extra.hue ?? 222,
+		tags: extra.tags ?? [],
+		note: extra.note ?? null,
+		theme: folder?.path.startsWith('themes/') ?? false,
+		android: !!folder?.manifest.dist?.android,
+		source: folder ? `${GITHUB}/tree/main/${folder.path}` : GITHUB,
+		authors: [entry.author, ...(folder?.manifest.contributors ?? [])].filter(Boolean).map(people),
+		readme,
+		readmeBase: folder ? `${GITHUB}/blob/main/${folder.path}/` : `${GITHUB}/blob/main/`,
+	}
+})
+plugins.sort((a, b) => a.name.localeCompare(b.name))
+const byId = new Map(plugins.map(p => [p.id, p]))
+const pluginCount = plugins.filter(p => !p.theme).length
+const themeCount = plugins.length - pluginCount
+
+/* ---------- layout ---------- */
+
+const NAV = [
+	{ href: '/', label: 'Home', icon: 'home' },
+	{ href: '/plugins', label: 'Plugins', icon: 'puzzle' },
+	{ href: '/roadmap', label: 'Roadmap', icon: 'map' },
+	{ href: '/feedback', label: 'Feedback', icon: 'chat' },
+	{ href: '/changelog', label: 'Changelog', icon: 'history' },
+]
+
+const MOON = `<svg class="logo-moon" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dfe7ff"/><stop offset="1" stop-color="#7f9cff"/></linearGradient></defs><path fill="url(#lm)" d="M20.5 3.2A13 13 0 1 0 28.8 22 10.5 10.5 0 0 1 20.5 3.2Z"/><circle cx="25" cy="7" r="1.3" fill="#dfe7ff"/><circle cx="28.5" cy="12.5" r=".8" fill="#dfe7ff" opacity=".7"/></svg>`
+
+function page({ path, title, description, body, scripts = [], wide = false, bodyClass = '' }) {
+	const fullTitle = path === '/' ? "dariussbezy's Plugins for Valenced" : `${title} · dariussbezy's Plugins`
+	const active = href => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`))
+	const links = NAV.map(
+		n => `<a href="${n.href}"${active(n.href) ? ' aria-current="page"' : ''}>${n.label}</a>`,
+	).join('')
+	const tabs = NAV.filter(n => n.href !== '/changelog')
+		.map(n => `<a href="${n.href}"${active(n.href) ? ' aria-current="page"' : ''}>${icon(n.icon)}<span>${n.label}</span></a>`)
+		.join('')
+	return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${esc(fullTitle)}</title>
+<meta name="description" content="${esc(description)}">
+<meta name="theme-color" content="#0c1530">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="dariussbezy's Plugins">
+<meta property="og:title" content="${esc(fullTitle)}">
+<meta property="og:description" content="${esc(description)}">
+<meta property="og:url" content="${SITE}${path === '/' ? '' : path}">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400..900;1,400..900&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="/css/site.css">
+<script src="/js/theme.js"></script>
+</head>
+<body class="${bodyClass}">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+	<div class="top-inner">
+		<a class="brand" href="/" aria-label="dariussbezy's Plugins, home">${MOON}<span><b>dariussbezy</b><small>plugins for Valenced</small></span></a>
+		<nav class="top-nav" aria-label="Main">${links}</nav>
+		<div class="top-actions">
+			<a class="icon-button" href="${GITHUB}" target="_blank" rel="noopener" aria-label="Source code on GitHub" title="Source code on GitHub">${icon('github')}</a>
+			<button class="icon-button" type="button" data-theme-toggle aria-label="Switch light or dark" title="Switch light or dark">${icon('sun', 'icon-sun')}${icon('moon-ui', 'icon-moon')}</button>
+			<div class="account" id="account"></div>
+		</div>
+	</div>
+</header>
+<main id="main" class="${wide ? 'wrap wide' : 'wrap'}">
+${body}
+</main>
+<footer class="foot">
+	<div class="wrap foot-inner">
+		<div class="foot-brand">${MOON}<p>Plugins and a theme for <a href="https://github.com/valenced" target="_blank" rel="noopener">Valenced</a>, the Discord mod for Android and iOS. Made by dariussbezy, with friends.</p></div>
+		<nav aria-label="Site">
+			<a href="/install">How to install</a>
+			<a href="/plugins">Plugins</a>
+			<a href="/roadmap">Roadmap</a>
+			<a href="/feedback">Suggestions and bugs</a>
+			<a href="/changelog">Changelog</a>
+		</nav>
+		<nav aria-label="Elsewhere">
+			<a href="${GITHUB}" target="_blank" rel="noopener">Source code</a>
+			<a href="${DISCORD}" target="_blank" rel="noopener">Discord channel</a>
+			<a href="/index.json">Repository file</a>
+		</nav>
+	</div>
+	<p class="wrap foot-small">Not affiliated with Discord. Plugin statistics never include your token, messages or keys.</p>
+</footer>
+<nav class="tabbar" aria-label="Main">${tabs}</nav>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<script type="module" src="/js/app.js"></script>
+${scripts.map(s => `<script type="module" src="/js/${s}.js"></script>`).join('\n')}
+</body>
+</html>
+`
+}
+
+/* ---------- shared pieces ---------- */
+
+const repoUrl = `${SITE}/index.json`
+
+const tile = (p, size = '') => `<span class="tile ${size}" style="--h:${p.hue}">${icon(p.icon)}</span>`
+
+const copyBox = (label = 'Repository link') => `<div class="copy-box">
+	<span class="copy-label">${label}</span>
+	<code class="copy-url">${esc(repoUrl.replace('https://', ''))}</code>
+	<button class="button primary" type="button" data-copy="${esc(repoUrl)}" data-copied="Link copied. Paste it in Valenced.">${icon('copy')}<span>Copy</span></button>
+</div>`
+
+const tagList = p => {
+	const tags = [...p.tags]
+	if (p.android) tags.unshift('Android extras')
+	return tags.length ? `<span class="tags">${tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</span>` : ''
+}
+
+const row = p => `<a class="prow" href="/plugins/${p.slug}" data-id="${p.id}" data-category="${p.category}" data-search="${esc(`${p.name} ${p.description} ${p.tags.join(' ')}`.toLowerCase())}">
+	${tile(p)}
+	<span class="prow-text">
+		<span class="prow-head"><b>${esc(p.name)}</b><span class="ver">${esc(p.version)}</span></span>
+		<span class="prow-desc">${esc(p.description)}</span>
+		${tagList(p)}
+	</span>
+	<span class="prow-installs" data-installs="${p.id}" hidden></span>
+</a>`
+
+/* ---------- pages ---------- */
+
+/** The first sentence of a changelog line, cut to fit one or two lines. */
+function firstSentence(text) {
+	const first = text.split(/(?<=\.)\s/)[0]
+	return first.length > 120 ? `${first.slice(0, first.lastIndexOf(' ', 117))}…` : first
+}
+
+function homePage() {
+	const featured = content.featured.map(id => byId.get(id)).filter(Boolean)
+	const release = changelog[0]
+	const releaseItems = release ? [...(release.new ?? []), ...(release.updated ?? [])].slice(0, 5) : []
+	const body = `
+<section class="hero">
+	<div class="hero-copy">
+		<h1>Plugins for Discord on your phone</h1>
+		<p class="lede">${pluginCount} plugins and a theme for Valenced, on Android and iOS. Add one link and they keep themselves up to date.</p>
+		${copyBox()}
+		<div class="hero-links">
+			<a class="button" href="/plugins">Browse plugins</a>
+			<a class="button ghost" href="/install">How to install</a>
+		</div>
+		<p class="hero-numbers" id="hero-numbers" hidden></p>
+	</div>
+	<div class="hero-art" aria-hidden="true">
+		<div class="phone">
+			<div class="phone-screen">
+				<div class="toast-demo">${icon('check')}Translated from Romanian</div>
+				<div class="chat">
+					<div class="msg"><i class="av" style="--h:205"></i><span><b style="width:38%"></b><em style="width:82%"></em><em style="width:56%"></em></span></div>
+					<div class="msg"><i class="av" style="--h:300"></i><span><b style="width:30%"></b><em style="width:70%"></em></span></div>
+					<div class="msg deleted"><i class="av" style="--h:150"></i><span><b style="width:34%"></b><em style="width:64%"></em><small>deleted · kept by Adv. Message Logger</small></span></div>
+					<div class="msg"><i class="av" style="--h:36"></i><span><b style="width:26%"></b><em style="width:76%"></em><em style="width:40%"></em></span></div>
+				</div>
+				<div class="player">
+					<span class="cover"></span>
+					<span class="player-text"><b>Midnight City</b><small>M83 · Spotify</small></span>
+					<span class="player-buttons"><i>${icon('prev')}</i><i class="play">${icon('pause')}</i><i>${icon('next')}</i></span>
+					<svg class="wave" viewBox="0 0 300 16" preserveAspectRatio="none"><path d="M0 8 Q 7.5 2 15 8 T 30 8 T 45 8 T 60 8 T 75 8 T 90 8 T 105 8 T 120 8 T 135 8 T 150 8 T 165 8"/><path class="rest" d="M165 8 H 300"/></svg>
+				</div>
+				<div class="youbar"><i></i><i></i><i></i><i></i></div>
+			</div>
+		</div>
+	</div>
+</section>
+
+<section class="section">
+	<div class="section-head"><h2>Start with these</h2><a class="link" href="/plugins">All ${plugins.length}</a></div>
+	<div class="featured">
+		${featured
+			.map(
+				p => `<a class="feature" href="/plugins/${p.slug}" style="--h:${p.hue}">
+			${tile(p, 'lg')}
+			<h3>${esc(p.name)}</h3>
+			<p>${esc(p.description)}</p>
+			<span class="feature-foot"><span class="ver">${esc(p.version)}</span><span class="prow-installs" data-installs="${p.id}" hidden></span></span>
+		</a>`,
+			)
+			.join('')}
+	</div>
+</section>
+
+${
+	release
+		? `<section class="section split">
+	<div>
+		<h2>What changed on ${esc(new Date(release.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }))}</h2>
+		<p class="muted">${esc(release.title)}.</p>
+		<a class="button ghost" href="/changelog">Full changelog</a>
+	</div>
+	<ul class="mini-log">
+		${releaseItems
+			.map(item => {
+				const p = byId.get(item.id)
+				return p
+					? `<li><a href="/plugins/${p.slug}">${tile(p, 'sm')}<span><b>${esc(p.name)}</b> <span class="ver">${esc(item.version)}</span><small>${esc(firstSentence(item.text))}</small></span></a></li>`
+					: ''
+			})
+			.join('')}
+	</ul>
+</section>`
+		: ''
+}
+
+<section class="section ask">
+	<div class="ask-card">
+		<h2>Found a bug, or have an idea?</h2>
+		<p>Post it where everyone can see it, vote on what you want next, and follow it from idea to release on the roadmap.</p>
+		<div class="hero-links">
+			<a class="button primary" href="/feedback/new">Post feedback</a>
+			<a class="button ghost" href="/roadmap">See the roadmap</a>
+		</div>
+	</div>
+</section>`
+	return page({
+		path: '/',
+		title: 'Home',
+		description: `${pluginCount} plugins and a theme for Valenced on Discord mobile, Android and iOS. One link, automatic updates.`,
+		body,
+		scripts: ['home'],
+		bodyClass: 'home',
+	})
+}
+
+function catalogPage() {
+	const groups = content.categories
+		.map(c => {
+			const list = plugins.filter(p => p.category === c.id)
+			return list.length
+				? `<section class="group" data-group="${c.id}"><h2>${esc(c.name)} <span class="count">${list.length}</span></h2><div class="plist">${list.map(row).join('')}</div></section>`
+				: ''
+		})
+		.join('')
+	const body = `
+<div class="page-head">
+	<h1>Plugins</h1>
+	<p class="lede">Every plugin installs from the same link and updates on its own.</p>
+</div>
+<div class="filters">
+	<label class="search">${icon('search')}<input type="search" id="q" placeholder="Search plugins" autocomplete="off" aria-label="Search plugins"><kbd>/</kbd></label>
+	<div class="chips" role="group" aria-label="Category">
+		<button class="chip" aria-pressed="true" data-category="">All</button>
+		${content.categories.map(c => `<button class="chip" aria-pressed="false" data-category="${c.id}">${esc(c.name.split(' ')[0])}</button>`).join('')}
+	</div>
+</div>
+${groups}
+<p class="empty" id="no-results" hidden>No plugin matches that. <a href="/feedback/new?type=suggestion&amp;plugin=new">Suggest it as a new plugin</a>.</p>`
+	return page({ path: '/plugins', title: 'Plugins', description: `All ${plugins.length} plugins and themes for Valenced.`, body, scripts: ['catalog'] })
+}
+
+const sizeOf = bytes => (bytes > 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`)
+
+function pluginPage(p) {
+	const html = markdown(p.readme, { base: p.readmeBase, skipTitle: true, skipFirstParagraph: p.description })
+	const log = changelog
+		.flatMap(r => [...(r.new ?? []), ...(r.updated ?? [])].filter(i => i.id === p.id).map(i => ({ ...i, date: r.date })))
+		.slice(0, 6)
+	const body = `
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/plugins">Plugins</a></nav>
+<header class="plugin-head" style="--h:${p.hue}">
+	${tile(p, 'xl')}
+	<div>
+		<h1>${esc(p.name)}</h1>
+		<p class="lede">${esc(p.description)}</p>
+		<div class="facts">
+			<span class="fact"><b>${esc(p.version)}</b> latest</span>
+			<span class="fact">${sizeOf(p.size)}</span>
+			<span class="fact">${p.theme ? 'Theme' : 'Plugin'}</span>
+			<span class="fact" data-installs-long="${p.id}" hidden></span>
+		</div>
+	</div>
+</header>
+${p.note ? `<p class="note">${icon('info')}<span>${esc(p.note)}</span></p>` : ''}
+<div class="plugin-layout">
+	<article class="prose">${html || `<p>${esc(p.description)}</p>`}</article>
+	<aside class="plugin-side">
+		<div class="panel">
+			<h2>Install</h2>
+			<p class="muted small">Add the repository once, then find <b>${esc(p.name)}</b> in the list.</p>
+			${copyBox('Repository')}
+			<a class="link small" href="/install">Step by step</a>
+		</div>
+		<div class="panel">
+			<h2>Something wrong?</h2>
+			<div class="stack">
+				<a class="button" href="/feedback/new?type=bug&amp;plugin=${p.id}">${icon('bug')}Report a bug</a>
+				<a class="button" href="/feedback/new?type=conflict&amp;plugin=${p.id}">${icon('conflict')}Report a conflict</a>
+				<a class="button ghost" href="/feedback/new?type=suggestion&amp;plugin=${p.id}">${icon('idea')}Suggest a feature</a>
+			</div>
+		</div>
+		<div class="panel">
+			<h2>Made by</h2>
+			<ul class="people">${p.authors.map(a => `<li>${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name)}</a>` : esc(a.name)}</li>`).join('')}</ul>
+			<a class="link small" href="${p.source}" target="_blank" rel="noopener">${icon('github')}Source code</a>
+		</div>
+	</aside>
+</div>
+${
+	log.length
+		? `<section class="section"><h2>Recent changes</h2><ol class="timeline">${log
+				.map(i => `<li><span class="ver">${esc(i.version)}</span><time datetime="${i.date}">${esc(new Date(i.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</time><p>${esc(i.text)}</p></li>`)
+				.join('')}</ol></section>`
+		: ''
+}
+<section class="section">
+	<div class="section-head"><h2>Feedback about ${esc(p.name)}</h2><a class="link" href="/feedback?plugin=${p.id}">See all</a></div>
+	<div class="post-list" id="plugin-feedback" data-plugin="${p.id}"><p class="muted">Loading…</p></div>
+</section>
+<section class="section">
+	<details class="versions">
+		<summary>All ${p.versions.length} versions</summary>
+		<table><thead><tr><th>Version</th><th>Size</th><th></th></tr></thead><tbody>
+		${p.versions.map(v => `<tr><td>${esc(v.version)}${v.version === p.version ? ' <span class="tag">latest</span>' : ''}</td><td>${sizeOf(v.size)}</td><td><a href="/pool/${v.file}" download>Zip</a></td></tr>`).join('')}
+		</tbody></table>
+	</details>
+</section>`
+	return page({ path: `/plugins/${p.slug}`, title: p.name, description: p.description, body, scripts: ['plugin'] })
+}
+
+function installPage() {
+	const body = `
+<div class="page-head">
+	<h1>How to install</h1>
+	<p class="lede">You need Valenced on Android or iOS. Then it takes about a minute.</p>
+</div>
+<ol class="steps">
+	<li>
+		<h2>Copy the repository link</h2>
+		${copyBox()}
+	</li>
+	<li>
+		<h2>Add it in Valenced</h2>
+		<p>Open Discord, go to <b>Settings → Plugins</b>, tap the <b>gear icon</b>, and paste the link under <b>Repository URL</b>.</p>
+	</li>
+	<li>
+		<h2>Install the plugins you want</h2>
+		<p>Pick a plugin from the list, install it from the <b>latest</b> channel and turn on <b>Allow updates</b>. New versions then arrive on their own.</p>
+	</li>
+	<li>
+		<h2>Turn it on</h2>
+		<p>Enable the plugin. Most of them have settings: tap the plugin to open them. Themes are chosen under <b>Settings → Themes</b>.</p>
+	</li>
+</ol>
+<section class="section faq">
+	<h2>Questions</h2>
+	<details><summary>I used the GitHub link before. Do I need to change it?</summary><p>No. The GitHub link keeps working and gets the same updates. This site's link is shorter and loads faster.</p></details>
+	<details><summary>Do the plugins work on iPhone?</summary><p>Yes, all of them. Only a few extras need Android, like playing music from apps other than Spotify in Music Controls. Each plugin page says when something is Android only.</p></details>
+	<details><summary>What do the statistics collect?</summary><p>Which plugins and versions are installed, your Discord and Valenced versions, the device type, and plugin errors, so bugs can be found and fixed. Never your token, your messages, the keys you type in settings, or what you write.</p></details>
+	<details><summary>A plugin broke something. What now?</summary><p>Turn it off in <b>Settings → Plugins</b>, then <a href="/feedback/new?type=bug">report the bug</a>. If it only breaks together with another plugin, <a href="/feedback/new?type=conflict">report a conflict</a> and paste that plugin's link.</p></details>
+</section>`
+	return page({ path: '/install', title: 'How to install', description: 'Add the repository to Valenced and install plugins in about a minute.', body })
+}
+
+function changelogPage() {
+	const releases = changelog
+		.map(r => {
+			const item = i => {
+				const p = byId.get(i.id)
+				return p ? `<li><a class="log-plugin" href="/plugins/${p.slug}">${tile(p, 'sm')}<b>${esc(p.name)}</b><span class="ver">${esc(i.version)}</span></a><p>${esc(i.text)}</p></li>` : ''
+			}
+			return `<article class="release" id="r-${r.date}">
+	<header><time datetime="${r.date}">${esc(new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }))}</time><h2>${esc(r.title)}</h2></header>
+	${r.new?.length ? `<h3>New</h3><ul class="log">${r.new.map(item).join('')}</ul>` : ''}
+	${r.updated?.length ? `<h3>Updated</h3><ul class="log">${r.updated.map(item).join('')}</ul>` : ''}
+	${r.all ? `<h3>All plugins</h3><p>${esc(r.all)}</p>` : ''}
+</article>`
+		})
+		.join('')
+	const body = `
+<div class="page-head">
+	<h1>Changelog</h1>
+	<p class="lede">What changed in each release. Updates install by themselves when <b>Allow updates</b> is on.</p>
+</div>
+<div class="releases">${releases}</div>`
+	return page({ path: '/changelog', title: 'Changelog', description: 'What changed in each release of the plugins.', body })
+}
+
+function roadmapPage() {
+	const columns = [
+		['planned', 'Planned', 'Accepted and waiting for its turn.'],
+		['progress', 'In progress', 'Being built right now.'],
+		['testing', 'Testing', 'On the test repository, close to release.'],
+		['done', 'Released', 'Out in the last weeks.'],
+	]
+	const body = `
+<div class="page-head">
+	<h1>Roadmap</h1>
+	<p class="lede">What is coming next. Ideas get here from <a href="/feedback">suggestions</a>: vote for the ones you want.</p>
+</div>
+<div class="board" id="board">
+	${columns
+		.map(
+			([id, name, hint]) => `<section class="column" data-status="${id}">
+		<header><span class="dot s-${id}"></span><h2>${name}</h2><span class="count" data-count="${id}"></span></header>
+		<p class="column-hint">${hint}</p>
+		<div class="cards" data-cards="${id}"><div class="skeleton"></div><div class="skeleton"></div></div>
+	</section>`,
+		)
+		.join('')}
+</div>`
+	return page({ path: '/roadmap', title: 'Roadmap', description: 'What is planned, in progress, in testing and just released.', body, scripts: ['roadmap'], wide: true })
+}
+
+function feedbackPage() {
+	const body = `
+<div class="page-head row-head">
+	<div>
+		<h1>Feedback</h1>
+		<p class="lede">Suggestions, bugs and conflicts, in the open. Vote for what matters to you.</p>
+	</div>
+	<a class="button primary" href="/feedback/new" id="new-post">${icon('plus')}New post</a>
+</div>
+<div class="tabs" role="tablist" aria-label="Kind">
+	<button role="tab" data-type="" aria-selected="true">All</button>
+	<button role="tab" data-type="suggestion" aria-selected="false">Suggestions</button>
+	<button role="tab" data-type="bug" aria-selected="false">Bugs</button>
+	<button role="tab" data-type="conflict" aria-selected="false">Conflicts</button>
+</div>
+<div class="filters">
+	<label class="search">${icon('search')}<input type="search" id="q" placeholder="Search feedback" autocomplete="off" aria-label="Search feedback"><kbd>/</kbd></label>
+	<select id="plugin" aria-label="Plugin"><option value="">All plugins</option>${plugins.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}<option value="new">New plugin ideas</option></select>
+	<select id="status" aria-label="Status"><option value="active">Open</option><option value="closed">Closed</option><option value="">Any status</option></select>
+	<select id="sort" aria-label="Sort"><option value="top">Most votes</option><option value="new">Newest</option><option value="active">Recently active</option></select>
+	<label class="check" id="mine-wrap" hidden><input type="checkbox" id="mine"> Mine</label>
+</div>
+<div class="post-list" id="posts"><div class="skeleton tall"></div><div class="skeleton tall"></div><div class="skeleton tall"></div></div>
+<button class="button ghost more" id="more" hidden>Show more</button>`
+	return page({ path: '/feedback', title: 'Feedback', description: 'Suggestions, bug reports and plugin conflicts, with votes.', body, scripts: ['feedback'] })
+}
+
+function composePage() {
+	const options = plugins.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')
+	const body = `
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/feedback">Feedback</a></nav>
+<div class="page-head"><h1>New post</h1><p class="lede">Everyone can read it and vote on it. You get answers on the post itself.</p></div>
+<div class="signin-needed panel" id="signin-needed" hidden>
+	<h2>Sign in to post</h2>
+	<p class="muted">Posts are tied to a Discord account so there is less spam. The site only reads your name and avatar.</p>
+	<a class="button discord" data-login href="/api/auth/login">${icon('discord')}Sign in with Discord</a>
+</div>
+<form class="compose" id="compose" novalidate>
+	<fieldset class="kinds">
+		<legend>What is it?</legend>
+		<label class="kind"><input type="radio" name="type" value="suggestion" checked><span>${icon('idea')}<b>Suggestion</b><small>A feature, a change, or a new plugin</small></span></label>
+		<label class="kind"><input type="radio" name="type" value="bug"><span>${icon('bug')}<b>Bug</b><small>Something in a plugin does not work</small></span></label>
+		<label class="kind"><input type="radio" name="type" value="conflict"><span>${icon('conflict')}<b>Conflict</b><small>Breaks only together with another plugin</small></span></label>
+	</fieldset>
+	<div class="field">
+		<label for="f-plugin">Plugin</label>
+		<select id="f-plugin" name="plugin"><option value="" data-for="suggestion">General, not about one plugin</option><option value="new" data-for="suggestion">A new plugin idea</option>${options}</select>
+	</div>
+	<div class="field conflict-only">
+		<label for="f-other-name">The other plugin</label>
+		<input id="f-other-name" name="otherName" maxlength="80" placeholder="Its name, for example Message Logger">
+	</div>
+	<div class="field conflict-only">
+		<label for="f-other-url">Link to the other plugin or its repository</label>
+		<input id="f-other-url" name="otherUrl" type="url" maxlength="300" placeholder="https://github.com/someone/plugins" inputmode="url">
+		<small class="hint">Paste the repository link you added in Valenced, or its GitHub page.</small>
+	</div>
+	<div class="field">
+		<label for="f-title">Title</label>
+		<input id="f-title" name="title" maxlength="120" required placeholder="Short and specific" autocomplete="off">
+		<div class="similar" id="similar" hidden><p>These look similar. If one is the same, vote there instead:</p><ul></ul></div>
+	</div>
+	<div class="field">
+		<label for="f-body" id="body-label">Describe it</label>
+		<textarea id="f-body" name="body" rows="7" maxlength="6000" required></textarea>
+		<small class="hint">You can use **bold**, \`code\` and links. Paste image links for screenshots.</small>
+	</div>
+	<div class="grid-fields report-only">
+		<div class="field"><label for="f-platform">Phone</label><select id="f-platform" name="platform"><option value="">Choose</option><option value="android">Android</option><option value="ios">iPhone or iPad</option><option value="both">Both</option></select></div>
+		<div class="field"><label for="f-version">Plugin version</label><input id="f-version" name="pluginVersion" maxlength="24" placeholder="For example 2.3.0"></div>
+		<div class="field"><label for="f-discord">Discord version</label><input id="f-discord" name="discordVersion" maxlength="40" placeholder="Settings, bottom of the page"></div>
+		<div class="field"><label for="f-device">Device</label><input id="f-device" name="device" maxlength="60" placeholder="For example Pixel 8"></div>
+	</div>
+	<p class="form-error" id="form-error" role="alert" hidden></p>
+	<div class="form-actions"><button class="button primary" type="submit" id="submit">Post</button><a class="button ghost" href="/feedback">Cancel</a></div>
+</form>`
+	return page({ path: '/feedback/new', title: 'New post', description: 'Post a suggestion, a bug report or a plugin conflict.', body, scripts: ['compose'] })
+}
+
+function threadPage() {
+	const body = `
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/feedback">Feedback</a></nav>
+<div id="thread"><div class="skeleton tall"></div><div class="skeleton"></div></div>`
+	return page({ path: '/feedback/post', title: 'Feedback', description: 'A suggestion, bug report or conflict about the plugins.', body, scripts: ['thread'] })
+}
+
+function adminPage() {
+	const body = `
+<div class="page-head row-head"><div><h1>Owner</h1><p class="lede">Moderation and plugin statistics. Only you can open this.</p></div></div>
+<div class="tabs" role="tablist" aria-label="Owner tools">
+	<button role="tab" data-tab="inbox" aria-selected="true">Inbox</button>
+	<button role="tab" data-tab="stats" aria-selected="false">Statistics</button>
+	<button role="tab" data-tab="people" aria-selected="false">People</button>
+</div>
+<div id="admin"><div class="skeleton tall"></div></div>`
+	return page({ path: '/admin', title: 'Owner', description: 'Owner tools.', body, scripts: ['admin'], wide: true })
+}
+
+function notFoundPage() {
+	const body = `
+<div class="lost">
+	${MOON}
+	<h1>Nothing here</h1>
+	<p class="lede">This page does not exist, or it moved.</p>
+	<div class="hero-links"><a class="button primary" href="/">Go home</a><a class="button ghost" href="/plugins">Browse plugins</a></div>
+</div>`
+	return page({ path: '/404', title: 'Not found', description: 'This page does not exist.', body })
+}
+
+/* ---------- write everything ---------- */
+
+rmSync(out, { recursive: true, force: true })
+mkdirSync(out, { recursive: true })
+cpSync(join(site, 'static'), out, { recursive: true })
+
+const write = (path, text) => {
+	const file = join(out, path)
+	mkdirSync(dirname(file), { recursive: true })
+	writeFileSync(file, text)
+}
+
+write('index.html', homePage())
+write('plugins.html', catalogPage())
+for (const p of plugins) write(`plugins/${p.slug}.html`, pluginPage(p))
+write('install.html', installPage())
+write('changelog.html', changelogPage())
+write('roadmap.html', roadmapPage())
+write('feedback.html', feedbackPage())
+write('feedback/new.html', composePage())
+write('thread.html', threadPage())
+write('admin.html', adminPage())
+write('404.html', notFoundPage())
+
+// The catalog the API and the pages use (names, versions, categories), without the READMEs.
+write(
+	'data/plugins.json',
+	JSON.stringify(
+		plugins.map(({ id, slug, name, description, version, category, icon: i, hue, theme }) => ({
+			id,
+			slug,
+			name,
+			description,
+			version,
+			category,
+			icon: i,
+			hue,
+			theme,
+		})),
+	),
+)
+write('data/icons.json', JSON.stringify(ICONS))
+
+// index.json for Valenced, with the zips served from this site instead of GitHub.
+const served = structuredClone(index)
+mkdirSync(join(out, 'pool'), { recursive: true })
+let copied = 0
+for (const entry of Object.values(served.plugins))
+	for (const version of Object.values(entry.versions)) {
+		const file = basename(new URL(version.url).pathname)
+		const from = join(repo, 'pool', file)
+		if (!existsSync(from)) continue // keeps the GitHub address for a zip the clone does not have
+		cpSync(from, join(out, 'pool', file))
+		version.url = `${SITE}/pool/${file}`
+		copied++
+	}
+write('index.json', `${JSON.stringify(served, null, 2)}\n`)
+
+console.log(`Built ${plugins.length} add-ons, ${copied} zips, ${changelog.length} releases into dist/`)

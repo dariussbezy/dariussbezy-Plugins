@@ -1,0 +1,10 @@
+{
+	"name": "dariussbezy's Plugins",
+	"short_name": "Plugins",
+	"description": "Plugins and a theme for Valenced on Discord mobile.",
+	"start_url": "/",
+	"display": "standalone",
+	"background_color": "#0c1530",
+	"theme_color": "#0c1530",
+	"icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
