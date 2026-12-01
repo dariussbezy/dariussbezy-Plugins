@@ -1,2 +1,3 @@
 dist/
 .dev.sqlite
+.dev.vars

@@ -93,6 +93,15 @@ const env = {
 	DISCORD_CLIENT_ID: 'dev',
 	DISCORD_CLIENT_SECRET: 'dev-only-secret',
 }
+// Optional .dev.vars (git-ignored) with KEY=value lines, for example a real Discord app to test
+// the real sign in: DISCORD_CLIENT_ID=... and DISCORD_CLIENT_SECRET=..., with the redirect
+// http://localhost:8787/api/auth/callback added to that app in the Discord Developer Portal.
+const vars = join(here, '..', '.dev.vars')
+if (existsSync(vars))
+	for (const line of readFileSync(vars, 'utf8').split(/\r?\n/)) {
+		const match = line.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/)
+		if (match) env[match[1]] = match[2].replace(/^["']|["']$/g, '')
+	}
 const context = { waitUntil: promise => promise?.catch?.(console.error) }
 
 /* ---------- sample statistics, written through the real stats worker ---------- */

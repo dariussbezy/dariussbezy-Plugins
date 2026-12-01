@@ -162,7 +162,7 @@ ${body}
 <nav class="tabbar" aria-label="Main">${tabs}</nav>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <script type="module" src="/js/app.js"></script>
-${scripts.map(s => `<script type="module" src="/js/${s}.js"></script>`).join('\n')}
+${['motion', ...scripts].map(s => `<script type="module" src="/js/${s}.js"></script>`).join('\n')}
 </body>
 </html>
 `
@@ -234,11 +234,26 @@ function homePage() {
 					<span class="cover"></span>
 					<span class="player-text"><b>Midnight City</b><small>M83 · Spotify</small></span>
 					<span class="player-buttons"><i>${icon('prev')}</i><i class="play">${icon('pause')}</i><i>${icon('next')}</i></span>
-					<svg class="wave" viewBox="0 0 300 16" preserveAspectRatio="none"><path d="M0 8 Q 7.5 2 15 8 T 30 8 T 45 8 T 60 8 T 75 8 T 90 8 T 105 8 T 120 8 T 135 8 T 150 8 T 165 8"/><path class="rest" d="M165 8 H 300"/></svg>
+					<svg class="wave" viewBox="0 0 300 16" preserveAspectRatio="none"><defs><clipPath id="played"><rect x="0" y="0" width="165" height="16"/></clipPath></defs><g clip-path="url(#played)"><path class="wave-move" d="M-30 8 Q -22.5 2 -15 8 T 0 8 T 15 8 T 30 8 T 45 8 T 60 8 T 75 8 T 90 8 T 105 8 T 120 8 T 135 8 T 150 8 T 165 8 T 180 8"/></g><path class="rest" d="M165 8 H 300"/></svg>
 				</div>
 				<div class="youbar"><i></i><i></i><i></i><i></i></div>
 			</div>
 		</div>
+	</div>
+</section>
+
+<section class="ribbon" aria-label="Every plugin">
+	<div class="ribbon-track">
+		${[0, 1]
+			.map(copy =>
+				plugins
+					.map(
+						p =>
+							`<a class="ribbon-item" href="/plugins/${p.slug}"${copy ? ' aria-hidden="true" tabindex="-1"' : ''}>${tile(p, 'sm')}<span>${esc(p.name)}</span></a>`,
+					)
+					.join(''),
+			)
+			.join('')}
 	</div>
 </section>
 

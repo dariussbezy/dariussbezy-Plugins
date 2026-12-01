@@ -143,6 +143,7 @@ async function signIn(env, profile, next) {
 const safeNext = next => (typeof next === 'string' && /^\/(?!\/)[\w\-./?=&%#]*$/.test(next) ? next : '/')
 
 async function login(url, env) {
+	if (env.DEV === '1' && env.DISCORD_CLIENT_ID === 'dev') return devChooser(url)
 	if (!env.DISCORD_CLIENT_ID) return fail('Login is not set up yet.', 503)
 	const state = b64url(crypto.getRandomValues(new Uint8Array(18)))
 	const next = safeNext(url.searchParams.get('next'))
@@ -202,6 +203,24 @@ function logout() {
 	headers.append('set-cookie', cookie('ds', '', { maxAge: 0 }))
 	headers.append('set-cookie', cookie('du', '', { maxAge: 0, httpOnly: false }))
 	return new Response('{"ok":true}', { headers })
+}
+
+/** Local development without a Discord app: pick a made-up account instead. */
+function devChooser(url) {
+	const next = encodeURIComponent(safeNext(url.searchParams.get('next')))
+	const account = (as, label, hint) =>
+		`<a href="/api/auth/dev?as=${as}&next=${next}"><b>${label}</b><span>${hint}</span></a>`
+	return new Response(
+		`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in (local)</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0c1530;color:#e9eeff;font:16px/1.5 system-ui,sans-serif}
+main{width:min(420px,calc(100vw - 32px));display:grid;gap:10px}h1{font-size:1.4rem;margin:0 0 6px}p{margin:0 0 10px;color:#97a3c9}
+a{display:grid;padding:14px 16px;border-radius:14px;background:#16214a;border:1px solid #2a3870;color:inherit;text-decoration:none}a:hover{border-color:#a3bdff}a span{color:#97a3c9;font-size:.9rem}</style>
+<main><h1>Sign in on your computer</h1><p>Local preview only: choose a test account. On the real site this is Discord.</p>
+${account('owner', 'dariussbezy (owner)', 'Moderation, statuses and the statistics')}
+${account('user', 'Test user', 'A normal account that posts and votes')}
+${account('other', 'Another user', 'A second account, to test votes and replies')}</main>`,
+		{ headers: { 'content-type': 'text/html; charset=utf-8' } },
+	)
 }
 
 /** Local development only: sign in as a made-up user without Discord. */

@@ -2390,3 +2390,273 @@ details {
 		gap: 28px;
 	}
 }
+
+/* ================= motion ================= */
+
+/* Smooth cross-fade between pages (browsers that support it), header and tab bar stay put. */
+@view-transition {
+	navigation: auto;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation-duration: 0.28s;
+}
+.top {
+	view-transition-name: top;
+	transition:
+		background-color 0.3s,
+		box-shadow 0.3s;
+}
+.tabbar {
+	view-transition-name: tabbar;
+}
+.top.scrolled {
+	background: color-mix(in srgb, var(--night) 90%, transparent);
+	box-shadow: 0 12px 30px -24px rgba(0, 0, 0, 0.8);
+}
+
+/* The canvas sky replaces the static stars once scripts run. */
+.sky {
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	z-index: -1;
+	pointer-events: none;
+}
+:root.motion body::after,
+body:has(.sky)::after {
+	display: none;
+}
+
+/* Rising into view. */
+.motion .reveal {
+	opacity: 0;
+	transform: translateY(26px) scale(0.985);
+	transition:
+		opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) var(--delay, 0ms),
+		transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) var(--delay, 0ms);
+}
+.motion .reveal.in {
+	opacity: 1;
+	transform: none;
+}
+
+/* The hero arrives line by line, once, when the page opens. */
+.motion .hero-copy > * {
+	animation: arrive 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.motion .hero-copy > :nth-child(2) {
+	animation-delay: 0.08s;
+}
+.motion .hero-copy > :nth-child(3) {
+	animation-delay: 0.16s;
+}
+.motion .hero-copy > :nth-child(4) {
+	animation-delay: 0.24s;
+}
+.motion .hero-copy > :nth-child(5) {
+	animation-delay: 0.32s;
+}
+.motion .hero-art {
+	animation: arrive-art 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) 0.1s both;
+}
+@keyframes arrive {
+	from {
+		opacity: 0;
+		transform: translateY(22px);
+		filter: blur(6px);
+	}
+}
+@keyframes arrive-art {
+	from {
+		opacity: 0;
+		transform: translateY(40px) scale(0.96);
+	}
+}
+.phone {
+	transition: transform 0.25s ease-out;
+	will-change: transform;
+}
+
+/* The playing part of the hero wave moves, like the Music Controls player. */
+.wave-move {
+	animation: wave 1.6s linear infinite;
+}
+@keyframes wave {
+	to {
+		transform: translateX(30px);
+	}
+}
+.cover {
+	animation: spin 18s linear infinite;
+}
+@keyframes spin {
+	to {
+		filter: hue-rotate(360deg);
+	}
+}
+
+/* A soft light follows the pointer on cards. */
+.feature,
+.ask-card,
+.prow,
+.card,
+.release,
+.kind span {
+	position: relative;
+	isolation: isolate;
+}
+.feature::before,
+.ask-card::before,
+.prow::before,
+.card::before,
+.release::before,
+.kind span::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	border-radius: inherit;
+	pointer-events: none;
+	opacity: 0;
+	transition: opacity 0.35s;
+	background: radial-gradient(
+		320px circle at var(--mx, 50%) var(--my, 50%),
+		color-mix(in srgb, var(--moon) 16%, transparent),
+		transparent 70%
+	);
+}
+.feature:hover::before,
+.ask-card:hover::before,
+.prow:hover::before,
+.card:hover::before,
+.release:hover::before,
+.kind span:hover::before {
+	opacity: 1;
+}
+.feature {
+	transition:
+		transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+		border-color 0.2s;
+}
+.feature.in:hover,
+:root:not(.motion) .feature:hover {
+	transform: translateY(-4px);
+}
+.feature .tile {
+	transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.feature:hover .tile {
+	transform: scale(1.08) rotate(-4deg);
+}
+
+/* Every plugin, gliding past under the hero. */
+.ribbon {
+	margin: 8px -16px 0;
+	overflow: hidden;
+	mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+	-webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+.ribbon-track {
+	display: flex;
+	gap: 10px;
+	width: max-content;
+	padding: 6px 0;
+	animation: glide 70s linear infinite;
+}
+.ribbon:hover .ribbon-track,
+.ribbon:focus-within .ribbon-track {
+	animation-play-state: paused;
+}
+@keyframes glide {
+	to {
+		transform: translateX(calc(-50% - 5px));
+	}
+}
+.ribbon-item {
+	display: inline-flex;
+	gap: 10px;
+	align-items: center;
+	padding: 6px 16px 6px 6px;
+	border-radius: 999px;
+	background: var(--glass);
+	border: 1px solid var(--line);
+	color: var(--ink);
+	font-weight: 650;
+	font-size: 0.92rem;
+	text-decoration: none;
+	white-space: nowrap;
+}
+.ribbon-item:hover {
+	color: var(--ink);
+	border-color: var(--line-strong);
+}
+.ribbon-item .tile.sm {
+	border-radius: 999px;
+}
+
+/* Plugin pages glow in the plugin's color. */
+.plugin-head {
+	position: relative;
+}
+.plugin-head::before {
+	content: '';
+	position: absolute;
+	z-index: -1;
+	left: -80px;
+	top: -120px;
+	width: 520px;
+	height: 360px;
+	background: radial-gradient(closest-side, hsl(var(--h) 80% 60% / 0.22), transparent);
+	pointer-events: none;
+	filter: blur(10px);
+}
+.plugin-head .tile.xl {
+	box-shadow:
+		inset 0 0 0 1px hsl(var(--h) 80% 70% / 0.3),
+		0 18px 40px -18px hsl(var(--h) 80% 55% / 0.7);
+}
+
+/* Votes pop when pressed. */
+.vote[aria-pressed='true'] .icon {
+	animation: pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes pop {
+	50% {
+		transform: translateY(-3px) scale(1.25);
+	}
+}
+
+/* Buttons catch a little light. */
+.button.primary {
+	position: relative;
+	overflow: hidden;
+}
+.button.primary::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.45) 50%, transparent 70%);
+	transform: translateX(-120%);
+	transition: transform 0.7s;
+}
+.button.primary:hover::after {
+	transform: translateX(120%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.ribbon {
+		overflow-x: auto;
+	}
+	::view-transition-old(root),
+	::view-transition-new(root) {
+		animation: none;
+	}
+}
+.player-text b,
+.player-text small {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
