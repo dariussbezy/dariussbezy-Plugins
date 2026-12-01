@@ -23,6 +23,11 @@
 				"id": "dariuss.voice-messages-to-text",
 				"version": "2.2.3",
 				"text": "Message Actions now finds every button of voice messages, including Show, Copy and Remove transcript and the translation buttons, so they can be moved or hidden without transcribing a message first."
+			},
+			{
+				"id": "dariuss.midnight-theme",
+				"version": "3.1.0",
+				"text": "Pick one of 14 colors in the theme settings: Blue (default), Indigo, Purple, Lavender, Pink, Red, Coral, Orange, Gold, Lime, Green, Mint, Cyan or Silver. The wallpaper and the whole palette change to it, while status colors stay. Colors other than blue download their wallpaper once picked."
 			}
 		],
 		"all": "The plugins no longer collect statistics: nothing is sent to the developer any more. Unused code was cleaned up."
