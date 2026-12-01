@@ -19,7 +19,7 @@
 			// The same database as the plugin statistics (plugin-stats).
 			"binding": "DB",
 			"database_name": "plugin-stats",
-			"database_id": "PASTE-THE-PLUGIN-STATS-DATABASE-ID"
+			"database_id": "0abe92d0-e9d3-426c-84dc-965461a0608c"
 		}
 	],
 	"vars": {
