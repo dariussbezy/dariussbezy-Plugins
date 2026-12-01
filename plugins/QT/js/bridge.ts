@@ -62,9 +62,11 @@ export function installTextBridge() {
 			}
 		},
 
-		getMessageActions: (message: Message) =>
+		getMessageActions: (message: Message, everyState = false) =>
 			isRunning()
-				? messageActions(message).filter(action => action.key !== 'qt-bulk')
+				? messageActions(message, everyState).filter(
+						action => action.key !== 'qt-bulk',
+					)
 				: [],
 
 		getMessageTranslation(messageId: string) {

@@ -1,7 +1,7 @@
 /// <reference types="@valenced/themes-api" />
 
 import manifest from '../manifest.json'
-import { applyLook, readLook, refreshColors } from './look'
+import { applyLook, readLook, refreshColors, wallpaperPath } from './look'
 import palette from './palette.json'
 
 let Settings: ((props: any) => any) | undefined
@@ -17,13 +17,13 @@ export default plugin<{ jsonStorage: Record<string, never> }>({
 		themes.registerTheme('midnight', 'auto', {
 			name: 'Midnight (Auto)',
 			description:
-				"Blue accents, translucent navy panels and the original Midnight wallpaper. Follows Discord's light or dark appearance.",
+				"Translucent panels over the Midnight wallpaper, in blue or the color picked in its settings. Follows Discord's light or dark appearance.",
 			getColors: () => applyLook(palette, look),
 			// As on desktop by default: surfaces at 60% over the wallpaper, softened like its panel blur.
 			...(look.wallpaper
 				? {
 						background: {
-							path: 'assets/wallpaper.png',
+							path: wallpaperPath(look.color),
 							opacity: look.brightness,
 							blur: look.blur,
 							dimming: look.dimming,

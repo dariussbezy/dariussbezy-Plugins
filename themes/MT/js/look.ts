@@ -13,7 +13,39 @@ import {
  * The look options. The wallpaper is given to Valenced when the theme registers, before plugin
  * storage is ready, so the options live in a small file read at startup; changes need a restart.
  */
+/**
+ * Wallpaper colors. Blue is the original wallpaper, bundled with the theme; the others are
+ * downloaded when picked. The palette turns to the same color: `hue` and `saturation` are measured
+ * from each wallpaper, so the accents and panels match it.
+ */
+export const Colors = [
+	{ id: 'blue', name: 'Blue', hue: 219, saturation: 1 },
+	{ id: 'indigo', name: 'Indigo', hue: 247, saturation: 0.83 },
+	{ id: 'purple', name: 'Purple', hue: 270, saturation: 0.85 },
+	{ id: 'lavender', name: 'Lavender', hue: 258, saturation: 0.61 },
+	{ id: 'pink', name: 'Pink', hue: 323, saturation: 0.86 },
+	{ id: 'red', name: 'Red', hue: 360, saturation: 0.85 },
+	{ id: 'coral', name: 'Coral', hue: 357, saturation: 0.71 },
+	{ id: 'orange', name: 'Orange', hue: 21, saturation: 0.98 },
+	{ id: 'gold', name: 'Gold', hue: 40, saturation: 0.97 },
+	{ id: 'lime', name: 'Lime', hue: 94, saturation: 0.93 },
+	{ id: 'green', name: 'Green', hue: 133, saturation: 0.86 },
+	{ id: 'mint', name: 'Mint', hue: 168, saturation: 0.83 },
+	{ id: 'cyan', name: 'Cyan', hue: 177, saturation: 0.93 },
+	{ id: 'silver', name: 'Silver', hue: 219, saturation: 0.15 },
+] as const
+
+export type ColorId = (typeof Colors)[number]['id']
+
+const WallpaperBase =
+	'https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/main/themes/MT/wallpapers'
+
+/** The bundled wallpaper for blue, a download for the other colors. */
+export const wallpaperPath = (color: ColorId) =>
+	color === 'blue' ? 'assets/wallpaper.png' : `${WallpaperBase}/${color}.png`
+
 export type Look = {
+	color: ColorId
 	wallpaper: boolean
 	/** Wallpaper blur radius, like desktop's panel blur. */
 	blur: number
@@ -26,6 +58,7 @@ export type Look = {
 }
 
 export const DefaultLook: Look = {
+	color: 'blue',
 	wallpaper: true,
 	blur: 8,
 	dimming: 0.6,
@@ -59,6 +92,9 @@ export function readLook(): Look {
 		if (!existsSync(path)) return { ...DefaultLook }
 		const saved = JSON.parse(readFileSync(path)) as Partial<Look>
 		return {
+			color: Colors.some(c => c.id === saved.color)
+				? (saved.color as ColorId)
+				: DefaultLook.color,
 			wallpaper: saved.wallpaper !== false,
 			blur: clamp(saved.blur, Limits.blur, DefaultLook.blur),
 			dimming: clamp(saved.dimming, Limits.dimming, DefaultLook.dimming),
@@ -89,15 +125,83 @@ const BrightChannels: Record<string, string> = {
 	TEXT_MUTED: '#748AB5',
 }
 
+/** Blue palette colors (accents, panels, bluish text) turned to the chosen color; status colors stay. */
+function recolor(hex: string, hue: number, saturation: number) {
+	const value = Number.parseInt(hex.slice(1, 7), 16)
+	const r = (value >> 16) / 255
+	const g = ((value >> 8) & 255) / 255
+	const b = (value & 255) / 255
+	const max = Math.max(r, g, b)
+	const min = Math.min(r, g, b)
+	const l = (max + min) / 2
+	const d = max - min
+	if (d < 0.02) return hex
+	const s = d / (1 - Math.abs(2 * l - 1))
+	let h =
+		max === r
+			? ((g - b) / d) % 6
+			: max === g
+				? (b - r) / d + 2
+				: (r - g) / d + 4
+	h = (h * 60 + 360) % 360
+	if (h < 180 || h > 275) return hex
+	// 209 is the hue of the blue accent, so the accent lands exactly on the wallpaper's color.
+	const nh = (h - 209 + hue + 360) % 360
+	const ns = Math.min(1, s * saturation)
+	const c = (1 - Math.abs(2 * l - 1)) * ns
+	const x = c * (1 - Math.abs(((nh / 60) % 2) - 1))
+	const m = l - c / 2
+	const [rr, gg, bb] =
+		nh < 60
+			? [c, x, 0]
+			: nh < 120
+				? [x, c, 0]
+				: nh < 180
+					? [0, c, x]
+					: nh < 240
+						? [0, x, c]
+						: nh < 300
+							? [x, 0, c]
+							: [c, 0, x]
+	const part = (v: number) =>
+		Math.round((v + m) * 255)
+			.toString(16)
+			.padStart(2, '0')
+			.toUpperCase()
+	return `#${part(rr)}${part(gg)}${part(bb)}${hex.slice(7)}`
+}
+
+const recolorAll = (
+	colors: Record<string, string>,
+	hue: number,
+	saturation: number,
+) =>
+	Object.fromEntries(
+		Object.entries(colors).map(([key, hex]) => [
+			key,
+			recolor(hex, hue, saturation),
+		]),
+	)
+
 export function applyLook<
-	P extends { semantic: Record<string, Record<string, string>> },
+	P extends {
+		semantic: Record<string, Record<string, string>>
+		raw?: Record<string, string>
+	},
 >(palette: P, look: Look): P {
-	if (!look.brightChannels) return palette
+	const { hue, saturation } = Colors.find(c => c.id === look.color) ?? Colors[0]
+	const tint = look.color !== 'blue'
 	const semantic: Record<string, Record<string, string>> = {}
-	for (const [base, colors] of Object.entries(palette.semantic))
-		semantic[base] =
-			base === 'light' ? colors : { ...colors, ...BrightChannels }
-	return { ...palette, semantic }
+	for (const [base, colors] of Object.entries(palette.semantic)) {
+		const merged =
+			base !== 'light' && look.brightChannels
+				? { ...colors, ...BrightChannels }
+				: colors
+		semantic[base] = tint ? recolorAll(merged, hue, saturation) : merged
+	}
+	const raw =
+		tint && palette.raw ? recolorAll(palette.raw, hue, saturation) : palette.raw
+	return { ...palette, semantic, ...(raw ? { raw } : {}) }
 }
 
 /**

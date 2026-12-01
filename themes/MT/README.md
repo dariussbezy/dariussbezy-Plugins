@@ -6,6 +6,8 @@ Midnight for Discord mobile, as close as the app allows to refact0r's desktop th
 2. Choose **Midnight** in **Valenced Settings → Themes → Color themes**.
 3. Optional: **Midnight Figtree** under Fonts and **Midnight Moon** under Icons (restart after changing).
 
+In the theme's settings, pick one of 14 colors (blue by default): the wallpaper and the whole palette change to it. Colors other than blue download their wallpaper from `themes/MT/wallpapers` on GitHub.
+
 Every color Discord mobile uses is set from the desktop theme's own variables (text-0 to text-5, bg-1 to bg-4, hover/active, accents and status colors), including the chat input, headers, action sheets, toasts, badges and voice controls. `scripts/make-palette.cjs` fills `js/palette.json` from `scripts/mobile-tokens.json`, the list of color names read from the Discord app; run it after a Discord update adds new ones.
 
 ## Credits

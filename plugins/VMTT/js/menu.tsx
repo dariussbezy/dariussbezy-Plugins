@@ -5,12 +5,14 @@ import { instead } from '@valenced/patcher'
 import { cloneElement, isValidElement } from 'react'
 import { placeGroup } from './menu-order'
 import { translationActions } from './quick-translate'
-import { voiceAttachment } from './voice'
+import { channelOf, voiceAttachment } from './voice'
 import type { ReactElement, ReactNode } from 'react'
 import type { Runtime } from './runtime'
 import type { VoiceMessage } from './voice'
 
 const LongPressKey = 'MessageLongPressActionSheet'
+/** Set by Message Actions on the sheet it builds to learn every button; it never opens. */
+const ProbeKey = '__messageActionsProbe'
 
 interface Entry {
 	key: string
@@ -27,24 +29,29 @@ interface SheetOpener {
 	openLazy(
 		sheet: Promise<{ default: Sheet }>,
 		key: string,
-		props: { message?: VoiceMessage },
+		props: { message?: VoiceMessage; [ProbeKey]?: unknown },
 		...rest: unknown[]
 	): void
 }
 
-function entriesFor(runtime: Runtime, message: VoiceMessage): Entry[] {
+/** The rows for a voice message; with `everyState`, those before and after transcribing. */
+function entriesFor(
+	runtime: Runtime,
+	message: VoiceMessage,
+	everyState = false,
+): Entry[] {
 	const { id } = message
 	const transcript = runtime.transcripts.get(id)
-	if (!transcript)
-		return [
-			{
-				key: 'vt-transcribe',
-				label: 'Transcribe voice message',
-				icon: 'MicrophoneIcon',
-				press: () => void runtime.transcribe(message),
-			},
-		]
+	const transcribe: Entry = {
+		key: 'vt-transcribe',
+		label: 'Transcribe voice message',
+		icon: 'MicrophoneIcon',
+		press: () => void runtime.transcribe(message),
+	}
+	if (!transcript && !everyState) return [transcribe]
+	const text = transcript?.text ?? ''
 	return [
+		...(transcript ? [] : [transcribe]),
 		{
 			key: 'vt-show',
 			label: 'Show transcript',
@@ -55,7 +62,7 @@ function entriesFor(runtime: Runtime, message: VoiceMessage): Entry[] {
 			key: 'vt-copy',
 			label: 'Copy transcript',
 			icon: 'CopyIcon',
-			press: () => runtime.copy(transcript.text),
+			press: () => runtime.copy(text),
 		},
 		{
 			key: 'vt-remove',
@@ -64,7 +71,14 @@ function entriesFor(runtime: Runtime, message: VoiceMessage): Entry[] {
 			danger: true,
 			press: () => runtime.remove(id),
 		},
-		...translationActions(transcript).map(action => ({
+		...translationActions(
+			transcript ?? {
+				id,
+				channelId: channelOf(message),
+				text: 'Voice message',
+			},
+			everyState,
+		).map(action => ({
 			...action,
 			icon: 'LanguageIcon',
 		})),
@@ -106,10 +120,11 @@ export function patchMessageMenu(
 			function (args, original) {
 				const [sheet, key, props] = args
 				const message = props?.message
+				const probing = !!props && ProbeKey in props
 				if (key !== LongPressKey || !sheet?.then || !voiceAttachment(message))
 					return Reflect.apply(original, this, args)
 
-				const entries = entriesFor(runtime, message as VoiceMessage)
+				const entries = entriesFor(runtime, message as VoiceMessage, probing)
 				const wrapped = sheet.then(module => {
 					const Original = module.default
 					if (typeof Original !== 'function') return module
