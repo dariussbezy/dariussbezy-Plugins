@@ -3839,3 +3839,24 @@ body {
 .sheet-links small {
 	color: var(--mute);
 }
+
+/* Very small phones (320 px): the header keeps its buttons in one row. */
+@media (max-width: 359px) {
+	.top-inner {
+		gap: 8px;
+		padding: 8px 12px;
+	}
+	.brand span {
+		display: none;
+	}
+	.icon-button,
+	.search-button {
+		width: 36px;
+		height: 36px;
+		padding: 0;
+		justify-content: center;
+	}
+	.top-actions {
+		gap: 4px;
+	}
+}
