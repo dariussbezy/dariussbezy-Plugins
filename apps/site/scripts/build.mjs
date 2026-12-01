@@ -33,6 +33,8 @@ const slugOf = name =>
 const index = readJson(join(repo, 'index.json'))
 const content = readJson(join(site, 'content', 'plugins.json'))
 const changelog = readJson(join(site, 'content', 'changelog.json'))
+/** Each release has its own page: its slug, or its date for releases from before slugs (their links keep working). */
+const releaseSlug = r => r.slug ?? r.date
 
 const folders = new Map()
 for (const group of ['plugins', 'themes']) {
@@ -307,8 +309,8 @@ ${
 	release
 		? `<section class="section split">
 	<div>
-		<h2>What changed on ${esc(new Date(release.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }))}</h2>
-		<p class="muted">${esc(release.title)}.</p>
+		<h2>Latest update</h2>
+		<p class="muted"><a href="/changelog/${releaseSlug(release)}">${esc(release.title)}</a>, ${esc(new Date(release.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }))}.</p>
 		<a class="button ghost" href="/changelog">Full changelog</a>
 	</div>
 	<ul class="mini-log">
@@ -500,11 +502,11 @@ function releaseArticle(r, single = false) {
 			? `<li><a class="log-plugin" href="/plugins/${p.slug}">${tile(p, 'sm')}<b>${esc(p.name)}</b><span class="ver">${esc(i.version)}</span></a><p>${esc(i.text)}</p></li>`
 			: ''
 	}
-	const link = `${SITE}/changelog/${r.date}`
-	return `<article class="release" id="r-${r.date}">
+	const link = `${SITE}/changelog/${releaseSlug(r)}`
+	return `<article class="release" id="r-${releaseSlug(r)}">
 	<header>
 		<time datetime="${r.date}">${esc(longDate(r.date))}</time>
-		${single ? `<h1 class="release-title">${esc(r.title)}</h1>` : `<h2><a class="release-link" href="/changelog/${r.date}">${esc(r.title)}</a></h2>`}
+		${single ? `<h1 class="release-title">${esc(r.title)}</h1>` : `<h2><a class="release-link" href="/changelog/${releaseSlug(r)}">${esc(r.title)}</a></h2>`}
 		<div class="release-actions">
 			<button class="button sm" type="button" data-copy="${esc(link)}" data-copied="Link copied. Paste it on Discord to show the preview.">${icon('link')}<span>Copy link</span></button>
 			<button class="button sm" type="button" data-copy="${esc(discordText(r))}" data-copied="Copied the Discord post. It links to this release." data-owner-only hidden>${icon('discord')}<span>Copy Discord post</span></button>
@@ -513,7 +515,7 @@ function releaseArticle(r, single = false) {
 	${r.new?.length ? `<h3>New</h3><ul class="log">${r.new.map(item).join('')}</ul>` : ''}
 	${r.updated?.length ? `<h3>Updated</h3><ul class="log">${r.updated.map(item).join('')}</ul>` : ''}
 	${r.all ? `<h3>All plugins</h3><p>${esc(r.all)}</p>` : ''}
-	<div class="from-community" data-release="${r.date}" hidden><h3>From the community</h3><ul></ul></div>
+	<div class="from-community" data-release="${releaseSlug(r)}" hidden><h3>From the community</h3><ul></ul></div>
 </article>`
 }
 
@@ -534,7 +536,7 @@ function discordText(r) {
 		`\`${repoUrl}\``,
 		'',
 		// Only the release link keeps its preview on Discord; <...> hides the others.
-		`[Full changelog](${SITE}/changelog/${r.date}) · [Source Code](<${GITHUB}>)`,
+		`[Full changelog](${SITE}/changelog/${releaseSlug(r)}) · [Source Code](<${GITHUB}>)`,
 		'',
 		...(fresh.length ? ['**New Plugins**', ...fresh.map(line), ''] : []),
 		...(updatedPlugins.length ? ['**Plugins**', ...updatedPlugins.map(line), ...(r.all ? [`• **All plugins**: ${r.all}`] : []), ''] : []),
@@ -576,7 +578,7 @@ function releasePage(r) {
 	</div>
 </section>`
 	return page({
-		path: `/changelog/${r.date}`,
+		path: `/changelog/${releaseSlug(r)}`,
 		title: `Update of ${longDate(r.date)}: ${r.title}`,
 		description: releaseSummary(r),
 		body,
@@ -800,7 +802,11 @@ write('plugins.html', catalogPage())
 for (const p of plugins) write(`plugins/${p.slug}.html`, pluginPage(p))
 write('install.html', installPage())
 write('changelog.html', changelogPage())
-for (const r of changelog) write(`changelog/${r.date}.html`, releasePage(r))
+for (const r of changelog) write(`changelog/${releaseSlug(r)}.html`, releasePage(r))
+// A date whose releases all have slugs still opens: it shows the first release of that day.
+for (const date of new Set(changelog.map(r => r.date)))
+	if (!changelog.some(r => releaseSlug(r) === date))
+		write(`changelog/${date}.html`, releasePage(changelog.findLast(r => r.date === date)))
 write('og.png', ogImage())
 write('roadmap.html', roadmapPage())
 write('feedback.html', feedbackPage())
@@ -817,6 +823,7 @@ write(
 	JSON.stringify(
 		changelog.map(r => ({
 			date: r.date,
+			slug: releaseSlug(r),
 			title: r.title,
 			items: [...(r.new ?? []), ...(r.updated ?? [])].map(i => ({ id: i.id, version: i.version })),
 		})),

@@ -416,7 +416,7 @@ async function openPalette() {
 			const pages = PAGES.filter(([title]) => !q || match(title)).slice(0, q ? 4 : 8)
 			if (pages.length) groups.push(['Pages', pages.map(([title, href, i]) => row(href, i, title))])
 			const rs = releases.filter(r => q && match(`${r.title} ${r.date}`)).slice(0, 3)
-			if (rs.length) groups.push(['Releases', rs.map(r => row(`/changelog/${r.date}`, 'history', r.title, r.date))])
+			if (rs.length) groups.push(['Releases', rs.map(r => row(`/changelog/${r.slug ?? r.date}`, 'history', r.title, r.date))])
 			if (posts.length) groups.push(['Feedback', posts.map(p => row(`/feedback/${p.id}`, TYPE_ICONS[p.type], p.title, `${TYPE_NAMES[p.type]}, ${statusName(p.status, p.type)}`))])
 			results.innerHTML = groups.length
 				? groups.map(([name, items]) => `<p class="palette-group">${name}</p>${items.join('')}`).join('')

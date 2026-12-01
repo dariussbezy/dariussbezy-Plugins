@@ -100,7 +100,7 @@ function releasedLine(post) {
 	const p = plugins.get(post.plugin)
 	const release = releases.find(r => r.items.some(i => i.id === post.plugin && i.version === post.released_in))
 	const label = `${p ? `${esc(p.name)} ` : ''}${esc(post.released_in)}`
-	return `<p class="released-line">${icon('sparkle')}<span>Released in ${release ? `<a href="/changelog/${release.date}">${label}</a>` : `<b>${label}</b>`}${post.author_id !== data.ownerId ? `. Thanks, ${esc(post.author_name)}!` : ''}</span></p>`
+	return `<p class="released-line">${icon('sparkle')}<span>Released in ${release ? `<a href="/changelog/${release.slug ?? release.date}">${label}</a>` : `<b>${label}</b>`}${post.author_id !== data.ownerId ? `. Thanks, ${esc(post.author_name)}!` : ''}</span></p>`
 }
 
 function ownerTools(post) {

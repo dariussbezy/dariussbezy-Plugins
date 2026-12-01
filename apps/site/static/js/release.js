@@ -10,7 +10,7 @@ if (boxes.length) {
 		ready,
 	])
 	for (const box of boxes) {
-		const release = releases.find(r => r.date === box.dataset.release)
+		const release = releases.find(r => (r.slug ?? r.date) === box.dataset.release)
 		if (!release) continue
 		const posts = data.posts.filter(p => release.items.some(i => i.id === p.plugin && i.version === p.released_in))
 		if (!posts.length) continue

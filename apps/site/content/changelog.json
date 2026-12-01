@@ -1,6 +1,38 @@
 [
 	{
 		"date": "2026-12-01",
+		"slug": "2026-12-01-midnight-colors",
+		"title": "Midnight in 14 colors",
+		"new": [],
+		"updated": [
+			{
+				"id": "dariuss.midnight-theme",
+				"version": "3.1.0",
+				"text": "Pick one of 14 colors in the theme settings: Blue (default), Indigo, Purple, Lavender, Pink, Red, Coral, Orange, Gold, Lime, Green, Mint, Cyan or Silver. The wallpaper and the whole palette change to it, while status colors stay. Colors other than blue download their wallpaper once picked."
+			}
+		]
+	},
+	{
+		"date": "2026-12-01",
+		"slug": "2026-12-01-message-actions",
+		"title": "Every Quick Translate and transcript button in Message Actions",
+		"new": [],
+		"updated": [
+			{
+				"id": "dariuss.quick-translate",
+				"version": "2.4.3",
+				"text": "Message Actions now finds every Quick Translate button, including Show original message and Copy translation, so they can be moved or hidden without translating a message first."
+			},
+			{
+				"id": "dariuss.voice-messages-to-text",
+				"version": "2.2.3",
+				"text": "Message Actions now finds every button of voice messages, including Show, Copy and Remove transcript and the translation buttons, so they can be moved or hidden without transcribing a message first."
+			}
+		]
+	},
+	{
+		"date": "2026-12-01",
+		"slug": "2026-12-01-no-statistics",
 		"title": "No more statistics, and Music Controls buttons for every player",
 		"new": [],
 		"updated": [
@@ -13,21 +45,6 @@
 				"id": "dariuss.performance-monitor",
 				"version": "1.4.2",
 				"text": "The battery estimate is removed: Discord does not report a usable battery level on Android or iOS. Adv. Message Logger gets a note that its high use is normal for a message logger, and the Light mode switch has an icon."
-			},
-			{
-				"id": "dariuss.quick-translate",
-				"version": "2.4.3",
-				"text": "Message Actions now finds every Quick Translate button, including Show original message and Copy translation, so they can be moved or hidden without translating a message first."
-			},
-			{
-				"id": "dariuss.voice-messages-to-text",
-				"version": "2.2.3",
-				"text": "Message Actions now finds every button of voice messages, including Show, Copy and Remove transcript and the translation buttons, so they can be moved or hidden without transcribing a message first."
-			},
-			{
-				"id": "dariuss.midnight-theme",
-				"version": "3.1.0",
-				"text": "Pick one of 14 colors in the theme settings: Blue (default), Indigo, Purple, Lavender, Pink, Red, Coral, Orange, Gold, Lime, Green, Mint, Cyan or Silver. The wallpaper and the whole palette change to it, while status colors stay. Colors other than blue download their wallpaper once picked."
 			}
 		],
 		"all": "The plugins no longer collect statistics: nothing is sent to the developer any more. Unused code was cleaned up."
