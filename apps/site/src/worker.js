@@ -423,9 +423,12 @@ async function createPost(request, url, env, context) {
 	const type = input.type
 	if (!TYPES.includes(type)) throw new HttpError('Choose what you are posting.')
 	const title = clean(input.title, 120)
-	const text = clean(input.body, 6000)
+	// The owner can add a roadmap item with only a title; everyone else describes what they post.
+	const text = clean(input.body, 6000) || (user.owner ? title : '')
 	if (title.length < 6) throw new HttpError('Write a title of at least 6 characters.')
-	if (text.length < 10) throw new HttpError('Describe it in at least 10 characters.')
+	if (text.length < 10 && !user.owner) throw new HttpError('Describe it in at least 10 characters.')
+	// The owner's own ideas can start straight in a roadmap column.
+	const status = user.owner && STATUSES[type].includes(input.status) ? input.status : 'open'
 	const known = await plugins(env, url.origin)
 	let plugin = input.plugin || null
 	if (plugin && !known.has(plugin) && !(type === 'suggestion' && plugin === 'new')) throw new HttpError('Choose one of the plugins.')
@@ -436,10 +439,10 @@ async function createPost(request, url, env, context) {
 	const now = Date.now()
 	const created = await env.DB.prepare(
 		`INSERT INTO site_posts (type, title, body, plugin, meta, author_id, author_name, author_avatar, status, score,
-		created_at, updated_at, activity_at, status_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'open', 1, ?9, ?9, ?9, ?9)
+		created_at, updated_at, activity_at, status_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?10, 1, ?9, ?9, ?9, ?9)
 		RETURNING id`,
 	)
-		.bind(type, title, text, plugin, meta ? JSON.stringify(meta) : null, user.id, user.name, user.avatar, now)
+		.bind(type, title, text, plugin, meta ? JSON.stringify(meta) : null, user.id, user.name, user.avatar, now, status)
 		.first()
 	await env.DB.batch([
 		env.DB.prepare('INSERT OR IGNORE INTO site_votes (post_id, user_id, at) VALUES (?1, ?2, ?3)').bind(created.id, user.id, now),

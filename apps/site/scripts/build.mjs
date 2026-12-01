@@ -9,6 +9,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ICONS, icon } from './icons.mjs'
 import { markdown } from './markdown.mjs'
+import { ogImage } from './og-image.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const site = resolve(here, '..')
@@ -117,6 +118,10 @@ function page({ path, title, description, body, scripts = [], wide = false, body
 <meta property="og:title" content="${esc(fullTitle)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${SITE}${path === '/' ? '' : path}">
+<meta property="og:image" content="${SITE}/og.png">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta name="twitter:card" content="summary">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -444,28 +449,96 @@ function installPage() {
 	return page({ path: '/install', title: 'How to install', description: 'Add the repository to Valenced and install plugins in about a minute.', body })
 }
 
-function changelogPage() {
-	const releases = changelog
-		.map(r => {
-			const item = i => {
-				const p = byId.get(i.id)
-				return p ? `<li><a class="log-plugin" href="/plugins/${p.slug}">${tile(p, 'sm')}<b>${esc(p.name)}</b><span class="ver">${esc(i.version)}</span></a><p>${esc(i.text)}</p></li>` : ''
-			}
-			return `<article class="release" id="r-${r.date}">
-	<header><time datetime="${r.date}">${esc(new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }))}</time><h2>${esc(r.title)}</h2></header>
+const longDate = date => new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+
+/** One release, as an article (on the changelog and on its own page). */
+function releaseArticle(r, single = false) {
+	const item = i => {
+		const p = byId.get(i.id)
+		return p
+			? `<li><a class="log-plugin" href="/plugins/${p.slug}">${tile(p, 'sm')}<b>${esc(p.name)}</b><span class="ver">${esc(i.version)}</span></a><p>${esc(i.text)}</p></li>`
+			: ''
+	}
+	const link = `${SITE}/changelog/${r.date}`
+	return `<article class="release" id="r-${r.date}">
+	<header>
+		<time datetime="${r.date}">${esc(longDate(r.date))}</time>
+		${single ? `<h1 class="release-title">${esc(r.title)}</h1>` : `<h2><a class="release-link" href="/changelog/${r.date}">${esc(r.title)}</a></h2>`}
+		<div class="release-actions">
+			<button class="button sm" type="button" data-copy="${esc(link)}" data-copied="Link copied. Paste it on Discord to show the preview.">${icon('link')}<span>Copy link</span></button>
+			<button class="button sm" type="button" data-copy="${esc(discordText(r))}" data-copied="Copied the Discord post. It links to this release." data-owner-only hidden>${icon('discord')}<span>Copy Discord post</span></button>
+		</div>
+	</header>
 	${r.new?.length ? `<h3>New</h3><ul class="log">${r.new.map(item).join('')}</ul>` : ''}
 	${r.updated?.length ? `<h3>Updated</h3><ul class="log">${r.updated.map(item).join('')}</ul>` : ''}
 	${r.all ? `<h3>All plugins</h3><p>${esc(r.all)}</p>` : ''}
 </article>`
-		})
-		.join('')
+}
+
+/** The release as a Discord post, in the owner's usual format, linking to the release page. */
+function discordText(r) {
+	const line = i => {
+		const p = byId.get(i.id)
+		return p ? `• **${p.name}** \`${i.version}\`: ${i.text}` : ''
+	}
+	const all = [...(r.new ?? []).map(i => ({ ...i, isNew: true })), ...(r.updated ?? [])]
+	const fresh = all.filter(i => i.isNew)
+	const updatedPlugins = all.filter(i => !i.isNew && !byId.get(i.id)?.theme)
+	const themes = all.filter(i => !i.isNew && byId.get(i.id)?.theme)
+	return [
+		'## BIG Updates/Plugins Released!',
+		'',
+		'Add this in Settings > Plugins > Advanced > Repository URL:',
+		`\`${repoUrl}\``,
+		'',
+		// Only the release link keeps its preview on Discord; <...> hides the others.
+		`[Full changelog](${SITE}/changelog/${r.date}) · [Source Code](<${GITHUB}>)`,
+		'',
+		...(fresh.length ? ['**New Plugins**', ...fresh.map(line), ''] : []),
+		...(updatedPlugins.length ? ['**Plugins**', ...updatedPlugins.map(line), ...(r.all ? [`• **All plugins**: ${r.all}`] : []), ''] : []),
+		...(themes.length ? ['**Themes**', ...themes.map(line), ''] : []),
+		`Check the [Roadmap](<${SITE}/roadmap>) to see what comes next, and post ideas and bugs on [the website](<${SITE}/feedback>)!`,
+		"Don't forget to like this post to motivate me do more updates/plugins!",
+	].join('\n')
+}
+
+/** A short summary for link previews: which plugins changed, with versions. */
+function releaseSummary(r) {
+	const names = list => list.map(i => `${byId.get(i.id)?.name ?? i.id} ${i.version}`).join(', ')
+	const parts = []
+	if (r.new?.length) parts.push(`New: ${names(r.new)}.`)
+	if (r.updated?.length) parts.push(`Updated: ${names(r.updated)}.`)
+	return parts.join(' ')
+}
+
+function changelogPage() {
 	const body = `
 <div class="page-head">
 	<h1>Changelog</h1>
 	<p class="lede">What changed in each release. Updates install by themselves when <b>Allow updates</b> is on.</p>
 </div>
-<div class="releases">${releases}</div>`
+<div class="releases">${changelog.map(r => releaseArticle(r)).join('')}</div>`
 	return page({ path: '/changelog', title: 'Changelog', description: 'What changed in each release of the plugins.', body })
+}
+
+function releasePage(r) {
+	const body = `
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/changelog">Changelog</a></nav>
+<div class="releases">${releaseArticle(r, true)}</div>
+<section class="section ask">
+	<div class="ask-card">
+		<h2>Get these updates</h2>
+		<p>With the repository added and <b>Allow updates</b> on, they install by themselves. New here? It takes a minute.</p>
+		${copyBox()}
+		<div class="hero-links"><a class="button ghost" href="/install">How to install</a><a class="button ghost" href="/feedback/new?type=bug">Report a bug</a></div>
+	</div>
+</section>`
+	return page({
+		path: `/changelog/${r.date}`,
+		title: `Update of ${longDate(r.date)}: ${r.title}`,
+		description: releaseSummary(r),
+		body,
+	})
 }
 
 function roadmapPage() {
@@ -476,10 +549,25 @@ function roadmapPage() {
 		['done', 'Released', 'Out in the last weeks.'],
 	]
 	const body = `
-<div class="page-head">
-	<h1>Roadmap</h1>
-	<p class="lede">What is coming next. Ideas get here from <a href="/feedback">suggestions</a>: vote for the ones you want.</p>
+<div class="page-head row-head">
+	<div>
+		<h1>Roadmap</h1>
+		<p class="lede">What is coming next. Ideas get here from <a href="/feedback">suggestions</a>: vote for the ones you want.</p>
+	</div>
+	<button class="button primary" type="button" id="add-toggle" data-owner-only hidden>${icon('plus')}Add to roadmap</button>
 </div>
+<form class="panel roadmap-add" id="add-form" hidden>
+	<h2>New roadmap item</h2>
+	<div class="grid-fields">
+		<div class="field"><label for="r-title">Title</label><input id="r-title" name="title" maxlength="120" required placeholder="For example Lyrics in Music Controls"></div>
+		<div class="field"><label for="r-status">Column</label><select id="r-status" name="status"><option value="planned">Planned</option><option value="progress">In progress</option><option value="testing">Testing</option><option value="done">Released</option></select></div>
+		<div class="field"><label for="r-plugin">Plugin</label><select id="r-plugin" name="plugin"><option value="">General</option><option value="new">A new plugin</option>${plugins.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></div>
+		<div class="field"><label for="r-type">Kind</label><select id="r-type" name="type"><option value="suggestion">Feature or idea</option><option value="bug">Bug fix</option></select></div>
+	</div>
+	<div class="field"><label for="r-body">Details (optional)</label><textarea id="r-body" name="body" rows="3" maxlength="6000" placeholder="Shown on the item's page, where people can vote and comment"></textarea></div>
+	<p class="form-error" id="r-error" role="alert" hidden></p>
+	<div class="form-actions"><button class="button primary" type="submit">Add</button><button class="button ghost" type="button" id="add-cancel">Cancel</button></div>
+</form>
 <div class="board" id="board">
 	${columns
 		.map(
@@ -620,6 +708,8 @@ write('plugins.html', catalogPage())
 for (const p of plugins) write(`plugins/${p.slug}.html`, pluginPage(p))
 write('install.html', installPage())
 write('changelog.html', changelogPage())
+for (const r of changelog) write(`changelog/${r.date}.html`, releasePage(r))
+write('og.png', ogImage())
 write('roadmap.html', roadmapPage())
 write('feedback.html', feedbackPage())
 write('feedback/new.html', composePage())

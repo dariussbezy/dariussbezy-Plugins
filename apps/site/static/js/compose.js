@@ -46,6 +46,10 @@ for (const [name, value] of Object.entries(draft)) {
 	const field = form.elements[name]
 	if (field && name !== 'type' && !(name === 'plugin' && params.has('plugin'))) field.value = value
 }
+// A link (for example from a plugin's settings) can fill in the report: ?version=&discord=&platform=&device=
+const PREFILL = { version: 'pluginVersion', discord: 'discordVersion', platform: 'platform', device: 'device', title: 'title' }
+for (const [param, name] of Object.entries(PREFILL))
+	if (params.get(param) && form.elements[name]) form.elements[name].value = params.get(param).slice(0, 120)
 
 form.addEventListener('change', event => {
 	if (event.target.name === 'type') setType(event.target.value)

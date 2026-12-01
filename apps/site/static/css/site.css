@@ -2660,3 +2660,28 @@ body:has(.sky)::after {
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
+
+/* release pages */
+.release header {
+	position: relative;
+}
+.release-link {
+	color: var(--ink);
+	text-decoration: none;
+}
+.release-link:hover {
+	color: var(--moon-strong);
+}
+.release-title {
+	font-size: clamp(1.8rem, 4.5vw, 2.6rem);
+}
+.release-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 6px;
+}
+.roadmap-add {
+	margin-bottom: 24px;
+	max-width: 900px;
+}

@@ -264,9 +264,10 @@ function copyButtons() {
 		}
 		const label = button.querySelector('span')
 		if (label) {
+			label.dataset.label ??= label.textContent
 			label.textContent = 'Copied'
 			setTimeout(() => {
-				label.textContent = 'Copy'
+				label.textContent = label.dataset.label
 			}, 1800)
 		}
 		toast(button.dataset.copied ?? 'Copied.')
@@ -321,3 +322,5 @@ iconsReady.then(() => {
 	account()
 	loginMessage()
 })
+// Owner-only controls on public pages (the server checks again on every change).
+if (user?.owner) for (const el of document.querySelectorAll('[data-owner-only]')) el.hidden = false
