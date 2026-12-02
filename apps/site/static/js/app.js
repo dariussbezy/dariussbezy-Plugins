@@ -62,7 +62,7 @@ export function toast(message, kind = 'ok') {
 	el.className = `toast${kind === 'error' ? ' error' : ''}`
 	el.innerHTML = `${icon(kind === 'error' ? 'info' : 'check')}<span>${esc(message)}</span>`
 	box.append(el)
-	setTimeout(() => el.remove(), 3800)
+	setTimeout(() => el.remove(), kind === 'error' ? 7000 : 3800)
 }
 
 /* ---------- text ---------- */
@@ -494,6 +494,9 @@ function loginMessage() {
 		cancelled: 'Sign in was cancelled.',
 		expired: 'The sign in took too long. Try again.',
 		failed: 'Discord did not let the sign in finish. Try again.',
+		'no-secret': 'Sign in is not finished on the server: the Discord client secret is missing.',
+		'bad-secret': 'Sign in is not finished on the server: Discord refused the client secret.',
+		'bad-redirect': 'Discord refused the sign in: the code expired or the redirect URL in the Discord app does not match. Try again.',
 	}
 	toast(messages[reason] ?? 'Sign in did not finish.', 'error')
 	history.replaceState(null, '', location.pathname)

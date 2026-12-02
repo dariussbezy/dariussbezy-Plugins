@@ -173,7 +173,9 @@ async function callback(request, url, env) {
 	const back = message => Response.redirect(`${url.origin}/?login=${encodeURIComponent(message)}`, 302)
 	if (url.searchParams.get('error')) return back('cancelled')
 	if (!state || state !== url.searchParams.get('state')) return back('expired')
-	const token = await fetch('https://discord.com/api/oauth2/token', {
+	// The secret is a runtime secret of the worker; a build variable of the same name never reaches it.
+	if (!env.DISCORD_CLIENT_SECRET) return back('no-secret')
+	const answer = await fetch('https://discord.com/api/oauth2/token', {
 		method: 'POST',
 		headers: { 'content-type': 'application/x-www-form-urlencoded' },
 		body: new URLSearchParams({
@@ -183,14 +185,20 @@ async function callback(request, url, env) {
 			code: url.searchParams.get('code') ?? '',
 			redirect_uri: `${url.origin}/api/auth/callback`,
 		}),
-	}).then(r => (r.ok ? r.json() : null))
-	if (!token?.access_token) return back('failed')
+	})
+	const token = await answer.json().catch(() => null)
+	if (!answer.ok || !token?.access_token) {
+		// invalid_client: wrong secret; invalid_grant: the redirect URL in Discord differs, or the code was used.
+		console.log('Discord token exchange failed', answer.status, token?.error, token?.error_description)
+		return back(token?.error === 'invalid_client' ? 'bad-secret' : token?.error === 'invalid_grant' ? 'bad-redirect' : 'failed')
+	}
 	const me = await fetch('https://discord.com/api/users/@me', {
 		headers: { authorization: `Bearer ${token.access_token}` },
 	}).then(r => (r.ok ? r.json() : null))
 	if (!me?.id) return back('failed')
 	const profile = { id: me.id, name: clean(me.global_name || me.username, 40), username: clean(me.username, 40), avatar: avatarOf(me) }
-	await remember(env, profile)
+	// The user list is only for names on posts: a database hiccup must not block the sign in.
+	await remember(env, profile).catch(error => console.log('Could not save the user', String(error)))
 	return signIn(env, profile, safeNext(next ? decodeText(next) : '/'))
 }
 
