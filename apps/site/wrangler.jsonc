@@ -22,10 +22,12 @@
 		}
 	],
 	"vars": {
-		"OWNER_ID": "908767091522420817"
+		"OWNER_ID": "908767091522420817",
+		// Public: it is part of every Discord login link. Kept here so no deploy can lose it.
+		"DISCORD_CLIENT_ID": "1577294310527865013"
 	},
-	// DISCORD_CLIENT_ID (variable) and DISCORD_CLIENT_SECRET (secret) are set in the Cloudflare
-	// dashboard, so deploys keep them.
+	// DISCORD_CLIENT_SECRET is a runtime secret set in the Cloudflare dashboard (Settings > Variables
+	// and Secrets, type Secret), so deploys keep it. Build variables do not reach the site.
 	"keep_vars": true,
 	"observability": { "enabled": true }
 }
