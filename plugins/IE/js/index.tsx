@@ -1,9 +1,7 @@
-import TableRowAssetIcon from '@valenced/components/TableRowAssetIcon'
 import {
 	ActionSheetActionCreators,
 	ToastActionCreators,
 } from '@valenced/discord/actions'
-import { Design } from '@valenced/discord/design'
 import { getModules } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
 import { instead } from '@valenced/patcher'
@@ -21,7 +19,6 @@ const UPLOAD_KEY = 'UploadPreviewActionSheet'
 const EDITOR_KEY = 'ImageEditor'
 
 type Sheet = (props: object) => ReactNode
-type Element = ReactElement<{ children?: ReactNode }>
 
 interface UploadSheetProps {
 	upload?: Upload
@@ -50,19 +47,37 @@ const editable = (props: UploadSheetProps | undefined) => {
 	return upload.isImage ?? /^image\//.test(upload.item.mimeType ?? '')
 }
 
-/** Puts the row first in the sheet's first row group. */
-function addRow(tree: ReactNode, row: ReactElement): ReactNode {
+/** Discord's own "Edit Image" row icon: the row is found by it, since its label is translated. */
+let editIcon: unknown
+
+const isEditIcon = (icon: unknown) => {
+	if (!isValidElement(icon)) return false
+	const type = icon.type as { name?: string; displayName?: string }
+	return (
+		(!!editIcon && type === editIcon) ||
+		type?.name === 'PencilSparkleIcon' ||
+		type?.displayName === 'PencilSparkleIcon'
+	)
+}
+
+/** Makes Discord's "Edit Image" row (its cropper) open the editor; label and icon stay Discord's. */
+function takeOverEditRow(tree: ReactNode, onPress: () => void): ReactNode {
 	let done = false
 	const walk = (node: ReactNode): ReactNode => {
 		if (done) return node
 		if (Array.isArray(node)) return node.map(walk)
 		if (!isValidElement(node)) return node
-		const element = node as Element
-		if (element.type === Design.TableRowGroup) {
+		const element = node as ReactElement<{
+			children?: ReactNode
+			icon?: unknown
+			onPress?: unknown
+		}>
+		if (
+			typeof element.props.onPress === 'function' &&
+			isEditIcon(element.props.icon)
+		) {
 			done = true
-			return cloneElement(element, {
-				children: [row, ...[element.props.children].flat()],
-			})
+			return cloneElement(element, { onPress })
 		}
 		const children = walk(element.props.children)
 		return done ? cloneElement(element, { children }) : node
@@ -206,6 +221,13 @@ export default plugin<{ jsonStorage: Settings }>({
 				{ max: 1 },
 			),
 			getModules(
+				withProps<{ PencilSparkleIcon: unknown }>('PencilSparkleIcon'),
+				module => {
+					editIcon = module.PencilSparkleIcon
+				},
+				{ max: 1 },
+			),
+			getModules(
 				withProps<Modals>('pushLazy', 'popWithKey', 'popAboveKey'),
 				module => {
 					modals = module
@@ -214,6 +236,7 @@ export default plugin<{ jsonStorage: Settings }>({
 			),
 			() => {
 				modals = undefined
+				editIcon = undefined
 				tools.launchCropper = undefined
 				tools.cropResultToUploadItem = undefined
 			},
@@ -240,21 +263,11 @@ export default plugin<{ jsonStorage: Settings }>({
 						default: function ImageEditorUploadSheet(sheetProps: object) {
 							const tree = Original(sheetProps)
 							try {
-								return addRow(
-									tree,
-									<Design.TableRow
-										key="image-editor"
-										label="Edit image"
-										subLabel="Draw, write, pixelate and crop"
-										icon={<TableRowAssetIcon name="PencilIcon" />}
-										arrow
-										onPress={() =>
-											openEditor(props as Required<UploadSheetProps>)
-										}
-									/>,
+								return takeOverEditRow(tree, () =>
+									openEditor(props as Required<UploadSheetProps>),
 								)
 							} catch (error) {
-								logger.error('Could not add the Edit image row:', error)
+								logger.error('Could not take over the Edit Image row:', error)
 								return tree
 							}
 						},

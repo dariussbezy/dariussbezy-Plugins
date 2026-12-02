@@ -1,5 +1,18 @@
 [
 	{
+		"date": "2026-12-02",
+		"slug": "2026-12-02-image-editor-edit-image",
+		"title": "Image Editor opens from Discord's Edit Image",
+		"new": [],
+		"updated": [
+			{
+				"id": "dariuss.image-editor",
+				"version": "1.1.0",
+				"text": "Discord's own Edit Image button in the picked image menu now opens the editor instead of the plain cropper, so there is no second Edit row anymore. Cropping and rotating photos is still one tap away with Crop inside the editor."
+			}
+		]
+	},
+	{
 		"date": "2026-12-01",
 		"slug": "2026-12-01-image-editor",
 		"title": "Image Editor: draw on pictures before sending",

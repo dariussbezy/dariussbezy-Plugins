@@ -2,10 +2,10 @@
 	"format": 1,
 	"id": "dariuss.image-editor",
 	"name": "Image Editor",
-	"description": "Draw, write, add shapes, pixelate and crop photos and GIFs before you send them. Tap a picked image in the chat bar, then Edit image.",
+	"description": "Draw, write, add shapes, pixelate and crop photos and GIFs before you send them. Tap a picked image in the chat bar, then Edit Image.",
 	"author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
 	"icon": "PencilIcon",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"dependencies": {
 		"valenced.api": {
 			"version": ">=1 <2"

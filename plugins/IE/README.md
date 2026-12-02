@@ -2,7 +2,7 @@
 
 Draw on, write on, pixelate and crop photos and GIFs before you send them.
 
-Pick an image in the chat bar, tap it, then **Edit image**:
+Pick an image in the chat bar, tap it, then **Edit Image**:
 
 - **Pen** and **Marker** (see-through) in 9 colors, with a thickness slider.
 - **Shapes**: arrow, box, circle and line.
