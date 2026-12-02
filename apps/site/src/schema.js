@@ -127,6 +127,22 @@ SCHEMA.push(
 	)`,
 	`CREATE TABLE IF NOT EXISTS site_poll_votes (poll_id INTEGER NOT NULL, user_id TEXT NOT NULL, choice INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (poll_id, user_id))`,
 	`CREATE TABLE IF NOT EXISTS site_poll_counts (poll_id INTEGER NOT NULL, choice INTEGER NOT NULL, votes INTEGER NOT NULL, PRIMARY KEY (poll_id, choice))`,
+	// Applications to test new versions; approved testers get the testing repository link.
+	`CREATE TABLE IF NOT EXISTS site_testers (
+		user_id TEXT PRIMARY KEY,
+		name TEXT,
+		username TEXT,
+		avatar TEXT,
+		platform TEXT NOT NULL,
+		device TEXT,
+		uses TEXT,
+		why TEXT NOT NULL,
+		status TEXT NOT NULL,
+		note TEXT,
+		created_at INTEGER NOT NULL,
+		decided_at INTEGER
+	)`,
+	`CREATE INDEX IF NOT EXISTS site_testers_status ON site_testers (status, created_at DESC)`,
 )
 
 /** Columns added after the first version, per table. */
@@ -142,6 +158,9 @@ export const COLUMNS = {
 
 /** Indexes on columns added later, created once the columns exist. */
 export const LATE_INDEXES = [`CREATE INDEX IF NOT EXISTS site_posts_released ON site_posts (released_in)`]
+
+/** pending, then approved or declined; approved can be removed later. */
+export const TESTER_STATUSES = ['pending', 'approved', 'declined', 'removed']
 
 export const REACTIONS = ['👍', '❤️', '😂', '🎉', '👀', '🙏']
 

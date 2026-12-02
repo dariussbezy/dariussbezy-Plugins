@@ -10,11 +10,15 @@
 //   OWNER_ID               variable, the owner's Discord user id (moderation)
 //   DISCORD_WEBHOOK        optional secret, a channel webhook that gets every new post
 
-import { COLUMNS, LATE_INDEXES, REACTIONS, ROADMAP, SCHEMA, STATUSES, TYPES } from './schema.js'
+import { COLUMNS, LATE_INDEXES, REACTIONS, ROADMAP, SCHEMA, STATUSES, TESTER_STATUSES, TYPES } from './schema.js'
 
 const DAY = 86400000
 const MAX_BODY = 24 * 1024
 const PAGE = 20
+/** Given only to approved testers, never put in the static pages. */
+const TESTING_REPO = 'https://raw.githubusercontent.com/dariussbezy/Plugins-Testing-Repo/main/index.json'
+/** How long after a decline or a removal someone can apply again. */
+const REAPPLY_AFTER = 7 * DAY
 
 /* ---------- small helpers ---------- */
 
@@ -996,6 +1000,115 @@ async function ban(request, env, id) {
 	return json({ ok: true })
 }
 
+/* ---------- testers ---------- */
+
+const PLATFORM_NAMES = { android: 'Android', ios: 'iPhone or iPad', both: 'Android and iPhone' }
+
+const testerOut = (row, withRepo) =>
+	row && {
+		status: row.status,
+		platform: row.platform,
+		device: row.device,
+		uses: row.uses,
+		why: row.why,
+		note: row.note,
+		created_at: row.created_at,
+		decided_at: row.decided_at,
+		applyAgainAt: ['declined', 'removed'].includes(row.status) ? (row.decided_at ?? row.created_at) + REAPPLY_AFTER : null,
+		...(withRepo && row.status === 'approved' ? { repo: TESTING_REPO } : {}),
+	}
+
+async function testerMe(request, env) {
+	const user = await viewer(request, env)
+	if (!user) return json({ application: null })
+	if (user.owner) return json({ application: { status: 'approved', owner: true, repo: TESTING_REPO } })
+	const row = await env.DB.prepare('SELECT * FROM site_testers WHERE user_id = ?1').bind(user.id).first()
+	return json({ application: testerOut(row, true) })
+}
+
+async function applyTester(request, url, env, context) {
+	const user = await writer(request, env)
+	const input = await body(request)
+	const platform = PLATFORMS.includes(input.platform) ? input.platform : ''
+	const device = clean(input.device, 60)
+	const uses = clean(input.uses, 300)
+	const why = clean(input.why, 1000)
+	if (!platform) throw new HttpError('Choose your phone.')
+	if (why.length < 20) throw new HttpError('Tell a bit more about why you want to test (at least 20 characters).')
+	const before = await env.DB.prepare('SELECT status, created_at, decided_at FROM site_testers WHERE user_id = ?1').bind(user.id).first()
+	if (before?.status === 'approved') throw new HttpError('You are already a tester.')
+	if (before && ['declined', 'removed'].includes(before.status) && (before.decided_at ?? before.created_at) + REAPPLY_AFTER > Date.now())
+		throw new HttpError('You can apply again a week after the last answer.')
+	const profile = await env.DB.prepare('SELECT username FROM site_users WHERE id = ?1').bind(user.id).first()
+	const now = Date.now()
+	await env.DB.prepare(
+		`INSERT INTO site_testers (user_id, name, username, avatar, platform, device, uses, why, status, note, created_at, decided_at)
+		VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'pending', NULL, ?9, NULL)
+		ON CONFLICT(user_id) DO UPDATE SET name = ?2, username = ?3, avatar = ?4, platform = ?5, device = ?6, uses = ?7, why = ?8,
+			status = 'pending', note = NULL, created_at = ?9, decided_at = NULL`,
+	)
+		.bind(user.id, user.name, profile?.username ?? null, user.avatar, platform, device, uses, why, now)
+		.run()
+	if (env.DISCORD_WEBHOOK && before?.status !== 'pending')
+		context.waitUntil(
+			fetch(env.DISCORD_WEBHOOK, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({
+					allowed_mentions: { parse: [] },
+					embeds: [
+						{
+							title: `Tester application from ${user.name}`.slice(0, 250),
+							url: `${url.origin}/admin`,
+							description: why.slice(0, 400),
+							color: 0x7fe0b4,
+							author: { name: `Testers · ${PLATFORM_NAMES[platform]}${device ? ` · ${device}` : ''}` },
+							footer: { text: uses ? `Uses: ${uses.slice(0, 200)}` : 'Tester application' },
+						},
+					],
+				}),
+			}).catch(() => {}),
+		)
+	return testerMe(request, env)
+}
+
+async function leaveTester(request, env) {
+	const user = await writer(request, env)
+	await env.DB.prepare('DELETE FROM site_testers WHERE user_id = ?1').bind(user.id).run()
+	return json({ application: null })
+}
+
+async function adminTesters(env) {
+	const { results } = await env.DB.prepare(
+		`SELECT * FROM site_testers ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, created_at DESC LIMIT 300`,
+	).all()
+	return json({ testers: results, repo: TESTING_REPO })
+}
+
+const TESTER_NOTES = {
+	approved: 'You are now a tester. Open the Testers page for the testing repository link.',
+	declined: 'Your tester application was not accepted this time.',
+	removed: 'You are no longer a tester.',
+}
+
+async function decideTester(request, env, id, actor) {
+	const input = await body(request)
+	const status = TESTER_STATUSES.includes(input.status) && input.status !== 'pending' ? input.status : ''
+	if (!status) throw new HttpError('Choose approve, decline or remove.')
+	const row = await env.DB.prepare('SELECT status FROM site_testers WHERE user_id = ?1').bind(id).first()
+	if (!row) return fail('This application does not exist.', 404)
+	const note = clean(input.note, 300) || null
+	const now = Date.now()
+	await env.DB.batch([
+		env.DB.prepare('UPDATE site_testers SET status = ?2, note = ?3, decided_at = ?4 WHERE user_id = ?1').bind(id, status, note, now),
+		env.DB.prepare(
+			`INSERT INTO site_notifications (user_id, post_id, comment_id, kind, actor_name, actor_avatar, title, text, created_at)
+			VALUES (?1, NULL, NULL, 'tester', ?2, ?3, ?4, ?5, ?6)`,
+		).bind(id, actor.name, actor.avatar, TESTER_NOTES[status], note, now),
+	])
+	return adminTesters(env)
+}
+
 /* ---------- link previews for /feedback/<id> and /u/<id> ---------- */
 
 const PAGE_HEADERS = {
@@ -1089,6 +1202,9 @@ export default {
 			if (path === '/api/health') return await cached(request, 1800, () => health(url, env))
 			if (path === '/api/released') return await cached(request, 300, () => released(env))
 			if (path === '/api/polls' && method === 'GET') return await cached(request, 30, () => polls(request, env))
+			if (path === '/api/testers/me' && method === 'GET') return await testerMe(request, env)
+			if (path === '/api/testers/me' && method === 'POST') return await applyTester(request, url, env, context)
+			if (path === '/api/testers/me' && method === 'DELETE') return await leaveTester(request, env)
 			const user = path.match(/^\/api\/users\/(\d{5,24})$/)
 			if (user) return await cached(request, 60, () => profile(env, user[1]))
 			const poll = path.match(/^\/api\/polls\/(\d+)(\/vote)?$/)
@@ -1132,6 +1248,9 @@ export default {
 				await owner(request, env)
 				if (path === '/api/admin/inbox') return await inbox(env)
 				if (path === '/api/admin/users') return await people(url, env)
+				if (path === '/api/admin/testers') return await adminTesters(env)
+				const tester = path.match(/^\/api\/admin\/testers\/(\d{5,24})$/)
+				if (tester && method === 'POST') return await decideTester(request, env, tester[1], await owner(request, env))
 				const banned = path.match(/^\/api\/admin\/users\/(\d+)\/ban$/)
 				if (banned && method === 'POST') return await ban(request, env, banned[1])
 			}

@@ -171,6 +171,7 @@ ${body}
 			<a href="/feedback">Suggestions and bugs</a>
 			<a href="/changelog">Changelog</a>
 			<a href="/status">Plugin status</a>
+			<a href="/testers">Become a tester</a>
 		</nav>
 		<nav aria-label="Elsewhere">
 			<a href="${GITHUB}" target="_blank" rel="noopener">Source code</a>
@@ -180,13 +181,14 @@ ${body}
 	</div>
 	<p class="wrap foot-small">Not affiliated with Discord. The plugins collect no statistics.</p>
 </footer>
-<nav class="tabbar" aria-label="Main">${tabs}<button type="button" data-more aria-haspopup="dialog"${['/changelog', '/status', '/install'].some(h => path.startsWith(h)) ? ' aria-current="page"' : ''}>${icon('sliders')}<span>More</span></button></nav>
+<nav class="tabbar" aria-label="Main">${tabs}<button type="button" data-more aria-haspopup="dialog"${['/changelog', '/status', '/install', '/testers'].some(h => path.startsWith(h)) ? ' aria-current="page"' : ''}>${icon('sliders')}<span>More</span></button></nav>
 <dialog class="sheet" id="more-sheet" aria-label="More pages">
 	<div class="sheet-handle" aria-hidden="true"></div>
 	<nav class="sheet-links">
 		<a href="/changelog">${icon('history')}<span><b>Changelog</b><small>What changed in each release</small></span></a>
 		<a href="/status">${icon('pulse')}<span><b>Plugin status</b><small>Which plugins work right now</small></span></a>
 		<a href="/install">${icon('download')}<span><b>How to install</b><small>Add the repository in a minute</small></span></a>
+		<a href="/testers">${icon('bug')}<span><b>Testers</b><small>Try new versions before everyone</small></span></a>
 		<a href="/feedback/new">${icon('plus')}<span><b>Post feedback</b><small>A suggestion, a bug or a conflict</small></span></a>
 		<a href="${GITHUB}" target="_blank" rel="noopener">${icon('github')}<span><b>Source code</b><small>On GitHub</small></span></a>
 		<a href="${DISCORD}" target="_blank" rel="noopener">${icon('discord')}<span><b>Discord channel</b><small>Announcements and help</small></span></a>
@@ -729,10 +731,38 @@ function adminPage() {
 <div class="page-head row-head"><div><h1>Owner</h1><p class="lede">Moderation. Only you can open this.</p></div></div>
 <div class="tabs" role="tablist" aria-label="Owner tools">
 	<button role="tab" data-tab="inbox" aria-selected="true">Inbox</button>
+	<button role="tab" data-tab="testers" aria-selected="false">Testers</button>
 	<button role="tab" data-tab="people" aria-selected="false">People</button>
 </div>
 <div id="admin"><div class="skeleton tall"></div></div>`
 	return page({ path: '/admin', title: 'Owner', description: 'Owner tools.', body, scripts: ['admin'], wide: true })
+}
+
+function testersPage() {
+	const body = `
+<div class="page-head">
+	<h1>Testers</h1>
+	<p class="lede">Try new plugin versions before everyone else and tell me what breaks. Testers get a second repository with the versions that are still being tested.</p>
+</div>
+<div class="testers-grid">
+	<section class="panel testers-about">
+		<h2>How it works</h2>
+		<ol class="tester-steps">
+			<li><b>Apply</b> with your Discord account below. It takes a minute.</li>
+			<li><b>Wait for an answer.</b> You get a notification on this site when I reply.</li>
+			<li><b>Add the testing repository</b> in Valenced. The link shows on this page once you are in.</li>
+			<li><b>Report what you find</b> as a <a href="/feedback/new?type=bug">bug</a>, and say it is a testing version.</li>
+		</ol>
+		<h2>Good to know</h2>
+		<ul class="tester-notes">
+			<li>Testing versions can break things. Keep the normal repository too, so you can go back.</li>
+			<li>Testers on iPhone are especially welcome: most testing happens on Android.</li>
+			<li>Please do not share the testing link. Leave the program here any time.</li>
+		</ul>
+	</section>
+	<section class="panel" id="tester-box" aria-live="polite"><div class="skeleton tall"></div></section>
+</div>`
+	return page({ path: '/testers', title: 'Testers', description: 'Try new plugin versions before everyone else: apply to become a tester.', body, scripts: ['testers'] })
 }
 
 function statusPage() {
@@ -815,6 +845,7 @@ write('thread.html', threadPage())
 write('admin.html', adminPage())
 write('404.html', notFoundPage())
 write('status.html', statusPage())
+write('testers.html', testersPage())
 write('person.html', personShell())
 for (const p of plugins) for (const shot of p.shots) cpSync(shot.from, join(out, 'media', p.slug, shot.file))
 // Releases for the search box and the "released in" links.

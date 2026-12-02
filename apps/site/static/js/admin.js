@@ -17,6 +17,7 @@ if (!user?.owner) {
 			localStorage.setItem('admin-tab', name)
 		} catch {}
 		if (name === 'people') return people()
+		if (name === 'testers') return testers()
 		return inbox()
 	}
 	for (const tab of tabs) tab.addEventListener('click', () => show(tab.dataset.tab))
@@ -59,6 +60,50 @@ async function inbox() {
 	}
 }
 
+const PLATFORMS = { android: 'Android', ios: 'iPhone or iPad', both: 'Android and iPhone' }
+const TESTER_STATES = { pending: 'Waiting', approved: 'Tester', declined: 'Declined', removed: 'Removed' }
+
+async function testers() {
+	root.innerHTML = '<div class="skeleton tall"></div>'
+	try {
+		const data = await api('/api/admin/testers')
+		drawTesters(data)
+	} catch (error) {
+		root.innerHTML = `<p class="empty">${esc(error.message)}</p>`
+	}
+}
+
+function testerCard(t) {
+	const actions =
+		t.status === 'pending'
+			? `<button class="button sm primary" data-tester="${esc(t.user_id)}" data-to="approved">Approve</button><button class="button sm danger" data-tester="${esc(t.user_id)}" data-to="declined">Decline</button>`
+			: t.status === 'approved'
+				? `<button class="button sm danger" data-tester="${esc(t.user_id)}" data-to="removed">Remove</button>`
+				: `<button class="button sm" data-tester="${esc(t.user_id)}" data-to="approved">Approve anyway</button>`
+	return `<article class="tester-card">
+		<header><img class="avatar sm" src="${esc(t.avatar ?? '')}" alt=""><div><b>${esc(t.name ?? t.user_id)}</b><small>${t.username ? `@${esc(t.username)} · ` : ''}${esc(t.user_id)}</small></div><span class="tester-pill ${esc(t.status)}">${TESTER_STATES[t.status] ?? esc(t.status)}</span></header>
+		<dl class="tester-summary"><dt>Phone</dt><dd>${esc(PLATFORMS[t.platform] ?? t.platform)}${t.device ? `, ${esc(t.device)}` : ''}</dd>${
+			t.uses ? `<dt>Uses</dt><dd>${esc(t.uses)}</dd>` : ''
+		}<dt>Why</dt><dd>${esc(t.why)}</dd>${t.note ? `<dt>Your note</dt><dd>${esc(t.note)}</dd>` : ''}</dl>
+		<footer><small>Applied ${ago(t.created_at)}${t.decided_at ? `, answered ${ago(t.decided_at)}` : ''}</small><span class="tester-actions">${actions}</span></footer>
+	</article>`
+}
+
+function drawTesters(data) {
+	const groups = [
+		['pending', 'Waiting for an answer'],
+		['approved', 'Testers'],
+		['other', 'Declined and removed'],
+	]
+	const of = key => data.testers.filter(t => (key === 'other' ? !['pending', 'approved'].includes(t.status) : t.status === key))
+	root.innerHTML = `<div class="admin-grid">${groups
+		.map(
+			([key, title]) => `<section class="panel"${key === 'other' ? ' style="grid-column:1/-1"' : ''}><h2>${title} <span class="count">${of(key).length}</span></h2>
+			<div class="tester-list">${of(key).map(testerCard).join('') || '<p class="muted">Nobody here.</p>'}</div></section>`,
+		)
+		.join('')}</div>`
+}
+
 async function people(q = '') {
 	root.innerHTML = `<div class="filters"><label class="search">${icon('search')}<input type="search" id="people-q" placeholder="Search by name or Discord id" value="${esc(q)}"></label></div><div class="admin-list" id="people-list"><div class="skeleton"></div></div>`
 	const field = document.getElementById('people-q')
@@ -90,6 +135,24 @@ async function list(q) {
 }
 
 root.addEventListener('click', async event => {
+	const decide = event.target.closest('[data-tester]')
+	if (decide) {
+		const status = decide.dataset.to
+		const ask = {
+			approved: 'Approve? They get a notification and see the testing repository link. Optional note for them:',
+			declined: 'Decline? Optional note for them:',
+			removed: 'Remove this tester? Optional note for them:',
+		}[status]
+		const note = prompt(ask, '')
+		if (note === null) return
+		try {
+			drawTesters(await api(`/api/admin/testers/${decide.dataset.tester}`, { method: 'POST', body: { status, note } }))
+			toast(status === 'approved' ? 'Approved.' : status === 'declined' ? 'Declined.' : 'Removed.')
+		} catch (error) {
+			toast(error.message, 'error')
+		}
+		return
+	}
 	const button = event.target.closest('[data-ban]')
 	if (!button) return
 	const banned = button.dataset.on === '1'

@@ -302,7 +302,9 @@ function copyButtons() {
 // Kept per account, so switching accounts never shows someone else's count.
 const NOTE_KEY = `notes-cache-${user?.id ?? ''}`
 const noteText = n =>
-	n.kind === 'status'
+	n.kind === 'tester'
+		? `<b>${esc(n.title)}</b>`
+		: n.kind === 'status'
 		? `${esc(n.actor_name)} changed <b>${esc(n.title)}</b> to ${esc(statusName(n.text, 'suggestion'))}`
 		: n.kind === 'reply'
 			? `${esc(n.actor_name)} replied to you on <b>${esc(n.title)}</b>`
@@ -323,7 +325,7 @@ async function bell() {
 		list.innerHTML = data?.items.length
 			? data.items
 					.map(
-						n => `<a class="note-item${n.read ? '' : ' unread'}" role="menuitem" href="/feedback/${n.post_id}${n.comment_id ? `#c${n.comment_id}` : ''}" data-note="${n.id}"><img class="avatar sm" src="${esc(n.actor_avatar)}" alt=""><span><span>${noteText(n)}</span>${n.kind !== 'status' && n.text ? `<small>${esc(n.text.slice(0, 90))}</small>` : ''}<small>${ago(n.created_at)}</small></span></a>`,
+						n => `<a class="note-item${n.read ? '' : ' unread'}" role="menuitem" href="${n.kind === 'tester' ? '/testers' : `/feedback/${n.post_id}${n.comment_id ? `#c${n.comment_id}` : ''}`}" data-note="${n.id}"><img class="avatar sm" src="${esc(n.actor_avatar)}" alt=""><span><span>${noteText(n)}</span>${n.kind !== 'status' && n.text ? `<small>${esc(n.text.slice(0, 90))}</small>` : ''}<small>${ago(n.created_at)}</small></span></a>`,
 					)
 					.join('')
 			: '<p class="muted small notes-empty">Nothing yet. Follow a post to hear about replies and status changes.</p>'
