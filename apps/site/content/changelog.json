@@ -1,5 +1,18 @@
 [
 	{
+		"date": "2026-12-03",
+		"slug": "2026-12-03-music-controls-play-protect",
+		"title": "Music Controls explains the \"App blocked\" warning",
+		"new": [],
+		"updated": [
+			{
+				"id": "dariuss.music-controls",
+				"version": "2.3.3",
+				"text": "Tapping Download the Music Controls app now first explains why Android may say \"App blocked to protect your device\": Google Play Protect shows it for every app from outside Google Play that asks for notification access, which the app needs to see what plays. The app has no internet access. The settings also show the steps to install it anyway: turn off Scan apps in Play Protect, install, then turn it on again."
+			}
+		]
+	},
+	{
 		"date": "2026-12-02",
 		"slug": "2026-12-02-image-editor-edit-image",
 		"title": "Image Editor opens from Discord's Edit Image",

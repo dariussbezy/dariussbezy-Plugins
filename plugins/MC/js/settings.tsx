@@ -1,5 +1,6 @@
 import Page from '@valenced/components/Page'
 import TableRowAssetIcon from '@valenced/components/TableRowAssetIcon'
+import { AlertActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
 import { Linking, ScrollView } from 'react-native'
 import manifest from '../manifest.json'
@@ -27,6 +28,38 @@ type SwitchProps = Omit<
 	'icon'
 > & {
 	icon: string
+}
+
+const DOWNLOAD_ALERT = 'music-controls-download'
+
+/** Warns about Play Protect before the APK opens, so the "App blocked" screen is no surprise. */
+function confirmDownload() {
+	const close = () => AlertActionCreators.dismissAlert(DOWNLOAD_ALERT)
+	AlertActionCreators.openAlert(
+		DOWNLOAD_ALERT,
+		<Design.AlertModal
+			title="Before you install"
+			content={
+				'Android may say "App blocked to protect your device". This is normal: Google Play Protect shows it for every app installed from outside Google Play that asks for notification access, and Music Controls needs that access to see what plays in other apps.\n\nThe app has no internet access, so it cannot send your data anywhere.\n\nIf it is blocked: open the Play Store, tap your profile picture, then Play Protect, tap the gear icon and turn off Scan apps with Play Protect. Install the app, then turn scanning on again. The app keeps working.'
+			}
+			actions={
+				<>
+					<Design.AlertActionButton
+						text="Download the app"
+						onPress={() => {
+							close()
+							void Linking.openURL(APP_URL)
+						}}
+					/>
+					<Design.AlertActionButton
+						text="Cancel"
+						variant="secondary"
+						onPress={close}
+					/>
+				</>
+			}
+		/>,
+	)
 }
 
 const Row = ({ icon, ...props }: RowProps) => (
@@ -88,7 +121,7 @@ const GUIDE: [string, string, string][] = [
 	[
 		'Setting up the app',
 		'DownloadIcon',
-		'Install the Music Controls app and open it: it walks you through each step and shows a check mark when one is done. If Android says notification access is a restricted setting, open App info for Music Controls, tap ⋮, choose Allow restricted settings and turn it on again. When a new version of the app is out, the app offers it.',
+		'Install the Music Controls app and open it: it walks you through each step and shows a check mark when one is done. If Android says notification access is a restricted setting, open App info for Music Controls, tap ⋮, choose Allow restricted settings and turn it on again. When a new version of the app is out, the app offers it. If Google Play Protect says the app is blocked, turn off Scan apps in Play Store > profile picture > Play Protect > gear icon, install the app, then turn scanning on again.',
 	],
 	[
 		'Automatic hiding',
@@ -170,7 +203,15 @@ export default function SettingsComponent() {
 									label="Download the Music Controls app"
 									subLabel="Needed for every music app except Spotify. Not for iPhone. Opens the APK in your browser."
 									arrow
-									onPress={() => void Linking.openURL(APP_URL)}
+									onPress={confirmDownload}
+								/>
+								<Row
+									icon="ShieldIcon"
+									label={'If Android says "App blocked"'}
+									subLabel={
+										'Android shows this for any app installed from outside Google Play that asks for notification access. Music Controls needs that access: it is the only way Android lets an app see what plays in other apps. The app has no internet access, so it cannot send your data anywhere; it only passes the song to Discord on your phone.\n\nTo install it:\n1. Open the Play Store, tap your profile picture, then Play Protect.\n2. Tap the gear icon and turn off Scan apps with Play Protect.\n3. Install the Music Controls app again.\n4. Go back to Play Protect and turn scanning on again. The app keeps working.'
+									}
+									subLabelLineClamp={12}
 								/>
 								{presenceReady() && (
 									<SwitchRow
