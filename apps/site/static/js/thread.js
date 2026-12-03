@@ -38,6 +38,8 @@ let data
 let replyTo = null
 
 function who(name, avatar, authorId) {
+	if (authorId === 'guest')
+		return `<span class="who-link"><img class="avatar sm" src="${esc(avatar)}" alt="" loading="lazy"><b>${esc(name)}</b></span><span class="muted small">not signed in</span>`
 	return `<a class="who-link" href="/u/${esc(authorId)}"><img class="avatar sm" src="${esc(avatar)}" alt="" loading="lazy"><b>${esc(name)}</b></a>${badges(data.people?.[authorId]?.badges)}`
 }
 

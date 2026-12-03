@@ -675,12 +675,15 @@ function composePage() {
 	const body = `
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/feedback">Feedback</a></nav>
 <div class="page-head"><h1>New post</h1><p class="lede">Everyone can read it and vote on it. You get answers on the post itself.</p></div>
-<div class="signin-needed panel" id="signin-needed" hidden>
-	<h2>Sign in to post</h2>
-	<p class="muted">Posts are tied to a Discord account so there is less spam. The site only reads your name and avatar.</p>
-	<a class="button discord" data-login href="/api/auth/login">${icon('discord')}Sign in with Discord</a>
+<div class="signin-optional panel" id="signin-needed" hidden>
+	<p>You can post without an account. <b>Signing in with Discord</b> is optional: it shows your name and avatar, lets you edit the post, and sends you a notification when someone answers.</p>
+	<a class="button discord sm" data-login href="/api/auth/login">${icon('discord')}Sign in with Discord</a>
 </div>
 <form class="compose" id="compose" novalidate>
+	<div class="field guest-only" hidden>
+		<label for="f-guest">Your name (optional)</label>
+		<input id="f-guest" name="guestName" maxlength="32" placeholder="Shown on the post, for example your Discord name" autocomplete="nickname">
+	</div>
 	<fieldset class="kinds">
 		<legend>What is it?</legend>
 		<label class="kind"><input type="radio" name="type" value="suggestion" checked><span>${icon('idea')}<b>Suggestion</b><small>A feature, a change, or a new plugin</small></span></label>

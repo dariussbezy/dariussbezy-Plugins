@@ -148,7 +148,7 @@ SCHEMA.push(
 /** Columns added after the first version, per table. */
 export const COLUMNS = {
 	// roadmap_only: added from the Roadmap page by the owner, so it is not a suggestion or a report.
-	site_posts: { released_in: 'TEXT', credited: 'INTEGER NOT NULL DEFAULT 0', roadmap_only: 'INTEGER NOT NULL DEFAULT 0' },
+	site_posts: { released_in: 'TEXT', credited: 'INTEGER NOT NULL DEFAULT 0', roadmap_only: 'INTEGER NOT NULL DEFAULT 0', guest_key: 'TEXT' },
 	site_comments: { edited_at: 'INTEGER', reply_to: 'INTEGER', reply_name: 'TEXT', reply_excerpt: 'TEXT' },
 	site_users: {
 		shipped: 'INTEGER NOT NULL DEFAULT 0',
@@ -158,7 +158,10 @@ export const COLUMNS = {
 }
 
 /** Indexes on columns added later, created once the columns exist. */
-export const LATE_INDEXES = [`CREATE INDEX IF NOT EXISTS site_posts_released ON site_posts (released_in)`]
+export const LATE_INDEXES = [
+	`CREATE INDEX IF NOT EXISTS site_posts_released ON site_posts (released_in)`,
+	`CREATE INDEX IF NOT EXISTS site_posts_guest ON site_posts (guest_key, created_at)`,
+]
 
 /** pending, then approved or declined; approved can be removed later. */
 export const TESTER_STATUSES = ['pending', 'approved', 'declined', 'removed']

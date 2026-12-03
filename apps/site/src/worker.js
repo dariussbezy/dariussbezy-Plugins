@@ -457,9 +457,41 @@ function metaFor(type, input) {
 	return meta
 }
 
+/** Posts without an account share this author id; their name is whatever they typed. */
+const GUEST_ID = 'guest'
+const GUEST_AVATAR = 'https://cdn.discordapp.com/embed/avatars/0.png'
+
+/** A stand-in for the address a guest posts from, so it can be limited without storing it. */
+async function guestKey(request, env) {
+	const address = request.headers.get('cf-connecting-ip') ?? 'local'
+	const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`guest:${env.DISCORD_CLIENT_SECRET ?? ''}:${address}`))
+	return b64url(digest).slice(0, 22)
+}
+
+/** The author of a new post: the signed-in account, or a guest with a limit per address. */
+async function poster(request, env, input) {
+	const user = await viewer(request, env)
+	if (user) return writer(request, env)
+	const key = await guestKey(request, env)
+	const now = Date.now()
+	const [mine, all] = await env.DB.batch([
+		env.DB.prepare('SELECT SUM(created_at > ?2) AS hour, COUNT(*) AS day FROM site_posts WHERE guest_key = ?1 AND created_at > ?3').bind(
+			key,
+			now - 3600000,
+			now - DAY,
+		),
+		env.DB.prepare('SELECT COUNT(*) AS day FROM site_posts WHERE author_id = ?1 AND created_at > ?2').bind(GUEST_ID, now - DAY),
+	])
+	const own = mine.results[0] ?? {}
+	if ((own.hour ?? 0) >= 3 || (own.day ?? 0) >= 6) throw new HttpError('You are posting a lot. Try again a bit later, or sign in with Discord.', 429)
+	if ((all.results[0]?.day ?? 0) >= 40) throw new HttpError('Many people posted without signing in today. Sign in with Discord to post now.', 429)
+	const name = clean(input.guestName, 32) || 'Guest'
+	return { id: GUEST_ID, name, avatar: GUEST_AVATAR, guest: true, key }
+}
+
 async function createPost(request, url, env, context) {
-	const user = await writer(request, env)
 	const input = await body(request)
+	const user = await poster(request, env, input)
 	const type = input.type
 	if (!TYPES.includes(type)) throw new HttpError('Choose what you are posting.')
 	const title = clean(input.title, 120)
@@ -477,20 +509,22 @@ async function createPost(request, url, env, context) {
 	if (type !== 'suggestion' && !plugin) throw new HttpError('Choose the plugin this is about.')
 	if (plugin === 'new') plugin = 'new'
 	const meta = metaFor(type, input)
-	await rateLimit(env, user, 'site_posts', 5, 15)
+	if (!user.guest) await rateLimit(env, user, 'site_posts', 5, 15)
 	const now = Date.now()
 	const created = await env.DB.prepare(
 		`INSERT INTO site_posts (type, title, body, plugin, meta, author_id, author_name, author_avatar, status, score,
-		created_at, updated_at, activity_at, status_at, roadmap_only) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?10, 1, ?9, ?9, ?9, ?9, ?11)
+		created_at, updated_at, activity_at, status_at, roadmap_only, guest_key) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?10, ?13, ?9, ?9, ?9, ?9, ?11, ?12)
 		RETURNING id`,
 	)
-		.bind(type, title, text, plugin, meta ? JSON.stringify(meta) : null, user.id, user.name, user.avatar, now, status, roadmapOnly ? 1 : 0)
+		.bind(type, title, text, plugin, meta ? JSON.stringify(meta) : null, user.id, user.name, user.avatar, now, status, roadmapOnly ? 1 : 0, user.guest ? user.key : null, user.guest ? 0 : 1)
 		.first()
-	await env.DB.batch([
-		env.DB.prepare('INSERT OR IGNORE INTO site_votes (post_id, user_id, at) VALUES (?1, ?2, ?3)').bind(created.id, user.id, now),
-		env.DB.prepare('UPDATE site_users SET posts = posts + 1 WHERE id = ?1').bind(user.id),
-		env.DB.prepare('INSERT OR IGNORE INTO site_follows (post_id, user_id, at) VALUES (?1, ?2, ?3)').bind(created.id, user.id, now),
-	])
+	// A guest has no account to vote, follow or count posts with.
+	if (!user.guest)
+		await env.DB.batch([
+			env.DB.prepare('INSERT OR IGNORE INTO site_votes (post_id, user_id, at) VALUES (?1, ?2, ?3)').bind(created.id, user.id, now),
+			env.DB.prepare('UPDATE site_users SET posts = posts + 1 WHERE id = ?1').bind(user.id),
+			env.DB.prepare('INSERT OR IGNORE INTO site_follows (post_id, user_id, at) VALUES (?1, ?2, ?3)').bind(created.id, user.id, now),
+		])
 	if (env.DISCORD_WEBHOOK && !roadmapOnly) context.waitUntil(notify(env, url.origin, { id: created.id, type, title, text, plugin, user, known }))
 	return json({ id: created.id }, 201)
 }
@@ -512,7 +546,7 @@ async function notify(env, origin, post) {
 					description: post.text.slice(0, 400),
 					color: TYPE_COLORS[post.type],
 					author: { name: `${TYPE_NAMES[post.type]} · ${pluginName}` },
-					footer: { text: post.user.name },
+					footer: { text: post.user.guest ? `${post.user.name} (not signed in)` : post.user.name },
 				},
 			],
 		}),

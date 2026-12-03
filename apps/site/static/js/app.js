@@ -171,6 +171,7 @@ export function badges(list, full = false) {
 
 /** An author's name and avatar, linking to their profile, with their badges. */
 export function author(id, name, avatar, people) {
+	if (id === 'guest') return `<span class="who"><img class="avatar xs" src="${esc(avatar)}" alt="" loading="lazy">${esc(name)}</span>`
 	return `<a class="who" href="/u/${esc(id)}"><img class="avatar xs" src="${esc(avatar)}" alt="" loading="lazy">${esc(name)}</a>${badges(people?.[id]?.badges)}`
 }
 

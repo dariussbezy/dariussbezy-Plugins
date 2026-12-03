@@ -17,8 +17,10 @@ const LABELS = {
 }
 
 if (!user) {
+	// Posting works without an account; signing in stays on offer.
 	document.getElementById('signin-needed').hidden = false
 	for (const link of document.querySelectorAll('[data-login]')) link.href = loginUrl()
+	for (const field of document.querySelectorAll('.guest-only')) field.hidden = false
 }
 
 function setType(type) {
@@ -87,10 +89,6 @@ title.addEventListener('input', () => {
 form.addEventListener('submit', async event => {
 	event.preventDefault()
 	error.hidden = true
-	if (!user) {
-		location.assign(loginUrl())
-		return
-	}
 	const data = values()
 	const button = document.getElementById('submit')
 	button.disabled = true

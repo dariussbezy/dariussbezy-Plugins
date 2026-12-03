@@ -2308,6 +2308,14 @@ details {
 	height: 72px;
 }
 
+.signin-optional {
+	margin-bottom: 20px;
+	justify-items: start;
+	gap: 10px;
+}
+.signin-optional p {
+	color: var(--ink-2);
+}
 .signin-needed {
 	max-width: 520px;
 	margin-bottom: 20px;
