@@ -528,26 +528,36 @@ function releaseArticle(r, single = false) {
 function discordText(r) {
 	const line = i => {
 		const p = byId.get(i.id)
-		return p ? `• **${p.name}** \`${i.version}\`: ${i.text}` : ''
+		return p ? `**${p.name} ${i.version}**: ${i.text}` : ''
 	}
-	const all = [...(r.new ?? []).map(i => ({ ...i, isNew: true })), ...(r.updated ?? [])]
-	const fresh = all.filter(i => i.isNew)
-	const updatedPlugins = all.filter(i => !i.isNew && !byId.get(i.id)?.theme)
-	const themes = all.filter(i => !i.isNew && byId.get(i.id)?.theme)
+	const fresh = r.new ?? []
+	const updated = r.updated ?? []
+	const count = updated.length + (r.all ? 1 : 0)
+	// New plugins, updates, or both, in the title.
+	const title = fresh.length
+		? count
+			? 'BIG Updates/Plugins Released!'
+			: `New Plugin${fresh.length > 1 ? 's' : ''} Released!`
+		: count > 2
+			? 'BIG Updates Released!'
+			: `New Update${count > 1 ? 's' : ''} Released!`
+	const items = [...fresh.map(line), ...updated.map(line), ...(r.all ? [`**All plugins**: ${r.all}`] : [])].filter(Boolean)
 	return [
-		'## BIG Updates/Plugins Released!',
+		`## ${title}`,
 		'',
 		'Add this in Settings > Plugins > Advanced > Repository URL:',
 		`\`${repoUrl}\``,
 		'',
+		items.join('\n\n'),
+		'',
 		// Only the release link keeps its preview on Discord; <...> hides the others.
 		`[Full changelog](${SITE}/changelog/${releaseSlug(r)}) · [Source Code](<${GITHUB}>)`,
 		'',
-		...(fresh.length ? ['**New Plugins**', ...fresh.map(line), ''] : []),
-		...(updatedPlugins.length ? ['**Plugins**', ...updatedPlugins.map(line), ...(r.all ? [`• **All plugins**: ${r.all}`] : []), ''] : []),
-		...(themes.length ? ['**Themes**', ...themes.map(line), ''] : []),
-		`Check the [Roadmap](<${SITE}/roadmap>) to see what comes next, and post ideas and bugs on [the website](<${SITE}/feedback>)!`,
-		"Don't forget to like this post to motivate me do more updates/plugins!",
+		'',
+		`-# Full list of plugins [Here](<${SITE}/plugins>)`,
+		`-# Check the [Roadmap](<${SITE}/roadmap>) to see my next ideas of plugins!`,
+		"-# Don't forget to like this post to motivate me do more updates/plugins!",
+		`-# Please report [Bugs](<${SITE}/feedback/new?type=bug>), [Suggestions](<${SITE}/feedback/new?type=suggestion>) and [Conflicts with other plugins](<${SITE}/feedback/new?type=conflict>) so they can be fixed/implemented!`,
 	].join('\n')
 }
 
