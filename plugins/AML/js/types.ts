@@ -42,7 +42,9 @@ export const DefaultSettings = {
 	ignoredIds: '',
 	ignoredTargets: {} as Record<string, { scope: IgnoreScope; name: string }>,
 	captureMode: 'all' as 'all' | 'loaded',
-	cacheLimit: 20000,
+	cacheLimit: 100000,
+	/** Set once the cache limit was raised to 100000 for an update from an older version. */
+	cacheRaised: true,
 	onlySelectedServers: false,
 	serverIds: [] as string[],
 	keepDMs: true,

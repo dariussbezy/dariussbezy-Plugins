@@ -12,6 +12,13 @@ export type FluxMessageEvent = {
 	changesByChannelId?: Record<string, SyncChanges | undefined>
 	/** LOAD_MESSAGES_SUCCESS: one unbroken page of messages from the server. */
 	messages?: RawMessage[]
+	/** LOAD_MESSAGES_SUCCESS: a page of older (isBefore) or newer (isAfter) messages. */
+	isBefore?: boolean
+	isAfter?: boolean
+	/** MESSAGE_DELETE: a message that only existed on this phone (failed send, dismissed). */
+	local?: boolean
+	/** MESSAGE_CREATE: shown before the server has it. */
+	optimistic?: boolean
 	/** LOAD_MESSAGES_SUCCESS: false when the page reaches the channel's first / newest message. */
 	hasMoreBefore?: boolean
 	hasMoreAfter?: boolean
@@ -65,6 +72,8 @@ type Env = {
 	stored(channelId: string, id: string): RawMessage | undefined
 	loaded(channelId: string): boolean
 	record(entry: Entry): void
+	/** These messages were on the server at `at`: a deletion logged for them before then was wrong. */
+	present(channelId: string, ids: readonly string[], at: number): void
 }
 
 const ids = (text: string, pattern: RegExp) =>
@@ -290,15 +299,20 @@ export function createEngine(env: Env) {
 		for (const snapshot of [...recent.values()]) {
 			if (snapshot.channelId !== channelId || present.has(snapshot.id)) continue
 			if (!isSnowflake(snapshot.id)) continue
+			// Seen after the page was asked for: it may simply be newer than the page.
+			if (!(snapshot.seenAt < fetchedAt)) continue
 			// Ephemeral messages (only you can see them) are never in pages from the server.
 			if (Number(snapshot.original?.flags ?? 0) & 64) continue
 			const id = BigInt(snapshot.id)
 			const inside = ids.length > 1 && id > low && id < high
+			// Discord marks every page of older messages (scrolling up) as having nothing after it, and
+			// every page of newer ones as having nothing before it: only the other kinds can say so.
 			const newer =
 				event.hasMoreAfter === false &&
+				!event.isBefore &&
 				id > high &&
 				createdAt(snapshot.id) < fetchedAt - PageSlack
-			const older = event.hasMoreBefore === false && id < low
+			const older = event.hasMoreBefore === false && !event.isAfter && id < low
 			if (!(inside || newer || older)) continue
 			log('deleted', snapshot)
 			recent.delete(keyOf(channelId, snapshot.id))
@@ -317,6 +331,15 @@ export function createEngine(env: Env) {
 		const { channelId, messages } = event
 		if (!channelId || !Array.isArray(messages)) return false
 		let seen = fromServer && findMissed(event)
+		if (fromServer) {
+			const ids = messages.map(message => message?.id).filter(isSnowflake)
+			for (const id of ids) gone.delete(keyOf(channelId, id))
+			const at =
+				typeof event.requestStartTime === 'number' && event.requestStartTime > 0
+					? Math.min(event.requestStartTime, Date.now())
+					: Date.now()
+			if (ids.length) env.present(channelId, ids, at)
+		}
 		for (const message of messages) {
 			if (!message || !isSnowflake(message.id) || localOnly(message)) continue
 			const key = keyOf(channelId, message.id)
@@ -380,6 +403,8 @@ export function createEngine(env: Env) {
 		)
 			return false
 		if (event.type === 'MESSAGE_CREATE' && message) {
+			// Not on the server yet: the real message comes with another id.
+			if (event.optimistic || localOnly(message)) return false
 			const created = toSnapshot(message, channelId, event.guildId)
 			if (created) remember(created)
 		} else if (event.type === 'MESSAGE_UPDATE' && message?.id) {
@@ -404,7 +429,9 @@ export function createEngine(env: Env) {
 			)) {
 				if (!id) continue
 				const before = known(channelId, id, event.guildId)
-				if (before) log('deleted', before)
+				// Removed only from this phone (a failed send, a dismissed "Only you can see this").
+				const ephemeral = Number(before?.original?.flags ?? 0) & 64
+				if (before && !event.local && !ephemeral) log('deleted', before)
 				recent.delete(keyOf(channelId, id))
 			}
 		} else {
@@ -425,6 +452,9 @@ export function createEngine(env: Env) {
 		},
 		clear: () => recent.clear(),
 		size: () => recent.size,
+		/** How many messages the cache holds at most right now. */
+		limit: () =>
+			Math.max(MinCacheSize, Math.min(MaxCacheSize, env.settings().cacheLimit)),
 		snapshot: () => [...recent.values()].filter(fresh),
 		restore(messages: Snapshot[]) {
 			for (const message of messages.slice(-MaxCacheSize)) {

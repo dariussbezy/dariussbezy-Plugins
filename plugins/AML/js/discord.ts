@@ -1,3 +1,4 @@
+import { Dispatcher } from '@valenced/discord/common/flux'
 import { Stores } from '@valenced/discord/flux'
 import { lookupModule } from '@valenced/modules/finders'
 import { withProps } from '@valenced/modules/finders/filters'
@@ -197,12 +198,88 @@ const routing = () =>
 const messageActions = () =>
 	lookupModule(withProps<MessageActions>('jumpToMessage', 'fetchMessages'))[0]
 
-const isLanded = (channelId: string, messageId: string) => {
-	const loaded = (
+const loadedIn = (channelId: string) =>
+	(
 		stores().MessageStore as unknown as
 			| { getMessages?(id: string): LoadedMessages | undefined }
 			| undefined
 	)?.getMessages?.(channelId)
+
+/** The chat is loaded and settled, but this message is not in it. */
+const isMissing = (channelId: string, messageId: string) => {
+	const loaded = loadedIn(channelId)
+	return (
+		!!loaded &&
+		loaded.ready !== false &&
+		!loaded.loadingMore &&
+		loaded.has?.(messageId) === false
+	)
+}
+
+type RestApi = {
+	getAPIBaseURL(): string
+	get(options: {
+		url: string
+		query?: Record<string, unknown>
+	}): Promise<{ body?: unknown }>
+}
+const restApi = () =>
+	lookupModule(withProps<RestApi>('getAPIBaseURL', 'get'))[0]
+
+/** Messages Discord asks for around a message it jumps to. */
+const PAGE = 50
+
+/**
+ * Discord jumps inside the messages it already holds without asking the server, so a deleted
+ * message that left them is never put back. This loads the page around it from the server, as
+ * Discord does for a message it does not hold, and the logger adds the deleted message to it.
+ */
+async function loadAround(channelId: string, messageId: string) {
+	const api = restApi()
+	if (typeof api?.get !== 'function') return
+	const requestStartTime = Date.now()
+	const { body } = await api.get({
+		url: `/channels/${channelId}/messages`,
+		query: { around: messageId, limit: PAGE },
+	})
+	if (!Array.isArray(body)) return
+	const messages = body as { id?: string }[]
+	const ids = [
+		...new Set([
+			messageId,
+			...messages.flatMap(message =>
+				typeof message?.id === 'string' ? [message.id] : [],
+			),
+		]),
+	]
+		.filter(id => /^\d+$/.test(id))
+		.sort((a, b) =>
+			BigInt(a) < BigInt(b) ? -1 : BigInt(a) > BigInt(b) ? 1 : 0,
+		)
+	// Discord's own guess of whether the page reaches the first or newest message.
+	const at = ids.indexOf(messageId)
+	const half = Math.floor(PAGE / 2)
+	const channel = getChannel(channelId) as
+		| (Channel & { lastMessageId?: string; last_message_id?: string })
+		| undefined
+	const newest = channel?.lastMessageId ?? channel?.last_message_id
+	Dispatcher.dispatch({
+		type: 'LOAD_MESSAGES_SUCCESS',
+		channelId,
+		messages,
+		isBefore: false,
+		isAfter: false,
+		hasMoreBefore: at >= half + (PAGE % 2) - 1,
+		hasMoreAfter: messages.length - at >= half && messages[0]?.id !== newest,
+		limit: PAGE,
+		jump: { messageId, flash: true, jumpType: 'ANIMATED' },
+		isStale: false,
+		requestStartTime,
+	} as never)
+}
+
+const isLanded = (channelId: string, messageId: string) => {
+	const loaded = loadedIn(channelId)
 	if (!loaded || loaded.ready === false || loaded.loadingMore) return false
 	if (!loaded.has?.(messageId)) return false
 	return 'jumpTargetId' in loaded ? loaded.jumpTargetId === messageId : true
@@ -245,6 +322,7 @@ export function jumpToMessage(channelId: string, messageId: string) {
 	clearTimeout(jumpTimer)
 	let tries = 0
 	let jumps = 0
+	let fetched = false
 	let landedSince = 0
 	let lastJump = Date.now()
 	const next = () => {
@@ -267,7 +345,10 @@ export function jumpToMessage(channelId: string, messageId: string) {
 						jumps < JUMP_MAX &&
 						Date.now() - lastJump >= JUMP_STEP * (3 + jumps)
 					) {
-						jump()
+						if (!fetched && isMissing(channelId, messageId)) {
+							fetched = true
+							void loadAround(channelId, messageId).catch(() => jump())
+						} else jump()
 						lastJump = Date.now()
 						jumps++
 					}

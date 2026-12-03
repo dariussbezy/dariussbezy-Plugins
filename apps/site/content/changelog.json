@@ -1,6 +1,19 @@
 [
 	{
 		"date": "2026-12-03",
+		"slug": "2026-12-03-adv-message-logger-3-2",
+		"title": "Adv. Message Logger stops showing messages as deleted when they are not",
+		"new": [],
+		"updated": [
+			{
+				"id": "dariuss.advanced-message-logger",
+				"version": "3.2.0",
+				"text": "Scrolling up in a chat, or back down after a jump, no longer marks the newer messages as deleted, and deletions logged that way clear themselves once the message shows up again. A deletion is logged and alerted only once, also after restarting Discord. Jumping to a deleted message now shows it, also in a chat that is already open. The settings show how full the message cache is: when it is full, each new message replaces the oldest one. The cache now keeps up to 100000 messages for everyone."
+			}
+		]
+	},
+	{
+		"date": "2026-12-03",
 		"slug": "2026-12-03-music-controls-play-protect",
 		"title": "Music Controls explains the \"App blocked\" warning",
 		"new": [],

@@ -53,6 +53,14 @@ type Storage = { set(data: Data, replace: true): Promise<unknown> }
 /** Turns whatever was saved by an older version into valid settings. */
 function normalizeSettings(saved: Partial<Settings> | undefined): Settings {
 	const settings = { ...DefaultSettings, ...saved }
+	// 3.2.0 raised everyone's cache to 100000 messages once; a bigger limit is kept.
+	if (saved && saved.cacheRaised !== true) {
+		settings.cacheLimit = Math.max(
+			Number(settings.cacheLimit) || 0,
+			DefaultSettings.cacheLimit,
+		)
+		settings.cacheRaised = true
+	}
 	if (typeof settings.ignoredIds !== 'string') settings.ignoredIds = ''
 	if (![0, 1, 7, 30].includes(settings.retentionDays))
 		settings.retentionDays = 7

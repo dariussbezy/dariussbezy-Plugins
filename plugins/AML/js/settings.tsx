@@ -4,7 +4,7 @@ import Page from '@valenced/components/Page'
 import { Tokens } from '@valenced/discord/common/tokens'
 import { Design } from '@valenced/discord/design'
 import { Stores } from '@valenced/discord/flux'
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Image, Platform, ScrollView, View } from 'react-native'
 import manifest from '../manifest.json'
 import { MaxCacheSize, MinCacheSize } from './engine'
@@ -28,6 +28,7 @@ type Controller = {
 	ignored(): { id: string; scope: IgnoreScope | undefined; name: string }[]
 	toggleIgnored(id: string): void
 	capture(): string
+	cache(): { size: number; limit: number }
 	clearHistory(): void
 	clearCache(): void
 	confirm(title: string, content: string, onConfirm: () => void): void
@@ -121,6 +122,7 @@ function Screens({
 		ignored,
 		toggleIgnored,
 		capture,
+		cache,
 		clearHistory,
 		clearCache,
 		confirm,
@@ -334,6 +336,7 @@ function Screens({
 							subLabel="Watch the open chat and chats with loaded messages."
 						/>
 					</Design.TableRadioGroup>
+					<CacheMeter read={cache} />
 					<CacheLimitInput
 						value={settings.cacheLimit}
 						onAccept={cacheLimit => set({ cacheLimit })}
@@ -572,6 +575,56 @@ function Screens({
 				</Design.Stack>
 			</Page>
 		</ScrollView>
+	)
+}
+
+/** How full the message cache is; read again every 2 seconds while shown. */
+function CacheMeter({ read }: { read(): { size: number; limit: number } }) {
+	const [{ size, limit }, setCache] = useState(read)
+	useEffect(() => {
+		const timer = setInterval(() => setCache(read()), 2000)
+		return () => clearInterval(timer)
+	}, [read])
+	const share = limit > 0 ? Math.min(1, size / limit) : 0
+	const percent = Math.round(share * 100)
+	const fill =
+		share >= 1
+			? themeColor(['STATUS_WARNING', 'TEXT_WARNING'], '#F0B232')
+			: themeColor(['BRAND_500', 'TEXT_BRAND', 'TEXT_LINK'], '#5865F2')
+	return (
+		<Design.Stack spacing={8}>
+			<Design.Text variant="text-sm/semibold" color="text-muted">
+				{`Message cache: ${size.toLocaleString()} of ${limit.toLocaleString()} (${percent}%)`}
+			</Design.Text>
+			{/* custom: Discord has no public progress bar component. */}
+			<View
+				accessibilityRole="progressbar"
+				accessibilityValue={{ min: 0, max: limit, now: size }}
+				style={{
+					height: 8,
+					borderRadius: 4,
+					overflow: 'hidden',
+					backgroundColor: themeColor(
+						['BACKGROUND_MOD_NORMAL', 'BACKGROUND_MODIFIER_ACCENT'],
+						'#4E505880',
+					),
+				}}
+			>
+				<View
+					style={{
+						width: `${share * 100}%`,
+						height: '100%',
+						borderRadius: 4,
+						backgroundColor: fill,
+					}}
+				/>
+			</View>
+			<Design.Text variant="text-xs/normal" color="text-muted">
+				{share >= 1
+					? 'Full: each new message replaces the oldest one in the cache.'
+					: 'When it is full, each new message replaces the oldest one.'}
+			</Design.Text>
+		</Design.Stack>
 	)
 }
 

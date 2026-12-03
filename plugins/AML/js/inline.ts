@@ -63,6 +63,8 @@ type LoadedMessages = {
 	messages: LoadedMessage[]
 	hasMoreBefore?: boolean
 	hasMoreAfter?: boolean
+	isBefore?: boolean
+	isAfter?: boolean
 }
 type DeleteEvent = {
 	id?: string
@@ -870,12 +872,18 @@ export function createInline(host: InlineHost) {
 			const id = BigInt(before.id)
 			const inside =
 				sorted.length > 0 && id >= sorted[0] && id <= sorted[sorted.length - 1]
+			// Discord marks every page of older messages as having nothing after it, and every page of
+			// newer ones as having nothing before it.
 			const older =
-				sorted.length > 0 && id < sorted[0] && payload.hasMoreBefore === false
+				sorted.length > 0 &&
+				id < sorted[0] &&
+				payload.hasMoreBefore === false &&
+				!payload.isAfter
 			const newer =
 				sorted.length > 0 &&
 				id > sorted[sorted.length - 1] &&
-				payload.hasMoreAfter === false
+				payload.hasMoreAfter === false &&
+				!payload.isBefore
 			const empty =
 				!sorted.length &&
 				payload.hasMoreBefore === false &&

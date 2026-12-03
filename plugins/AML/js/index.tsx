@@ -110,6 +110,21 @@ export default plugin<{ jsonStorage: Data }>({
 			stored: getMessage,
 			loaded: isLoaded,
 			record(entry) {
+				// Discord's copy of a chat on the phone can still hold a message deleted earlier, so the
+				// same deletion (and its alerts) would come back after a restart.
+				const { id, channelId } = entry.before
+				const again = journal
+					.state()
+					.entries.some(
+						logged =>
+							logged.kind === entry.kind &&
+							logged.before.id === id &&
+							logged.before.channelId === channelId &&
+							(entry.kind === 'deleted' ||
+								(logged.before.content === entry.before.content &&
+									logged.after?.content === entry.after?.content)),
+					)
+				if (again) return
 				journal.record(entry)
 				for (const listener of entryListeners) {
 					try {
@@ -118,6 +133,19 @@ export default plugin<{ jsonStorage: Data }>({
 						report(error)
 					}
 				}
+			},
+			present(channelId, ids, at) {
+				const shown = new Set(ids)
+				const wrong = journal
+					.state()
+					.entries.filter(
+						entry =>
+							entry.kind === 'deleted' &&
+							entry.at < at &&
+							entry.before.channelId === channelId &&
+							shown.has(entry.before.id),
+					)
+				journal.remove(wrong)
 			},
 		})
 
@@ -350,6 +378,7 @@ export default plugin<{ jsonStorage: Data }>({
 			toggleIgnored: id => toggleIgnored(id),
 			capture: () =>
 				`${received} new messages received this session · ${engine.size()} cached messages.`,
+			cache: () => ({ size: engine.size(), limit: engine.limit() }),
 			clearHistory: () => journal.remove(journal.state().entries),
 			clearCache() {
 				engine.clear()
