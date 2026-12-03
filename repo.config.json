@@ -58,6 +58,9 @@
     },
     "dariuss.image-editor": {
       "latest": "1.1.0"
+    },
+    "dariuss.message-presets": {
+      "latest": "1.0.0"
     }
   }
 }

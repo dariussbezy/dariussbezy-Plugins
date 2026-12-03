@@ -1779,7 +1779,28 @@
       }
     },
     "dariuss.message-presets": {
-      "versions": {}
+      "versions": {
+        "1.0.0": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/9f9f58be9f8f16e79c2a111cbe69497173869130/pool/dariuss.message-presets@1.0.0.zip",
+          "sha256": "d7455ccd472faaf220f03241f1916ad0952f660d0fa3335925a359da4ef26ca6",
+          "size": 17804,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
+        }
+      },
+      "name": "Message Presets",
+      "description": "Make your own slash commands that send saved messages, GIFs and photos, with Discord formatting, links and fill-ins.",
+      "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
+      "icon": "SlashBoxIcon",
+      "channels": {
+        "latest": "1.0.0"
+      }
     }
   }
 }
