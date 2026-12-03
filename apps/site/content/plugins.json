@@ -24,7 +24,11 @@
 			"icon": "music",
 			"hue": 150,
 			"tags": ["Spotify", "Any app on Android"],
-			"note": "Spotify works on Android and iOS. Other music apps need the Music Controls companion app, which is Android only."
+			"note": "Spotify works on Android and iOS. Other music apps need the Music Controls companion app, which is Android only.",
+			"help": [
+				{ "q": "Android says \"App blocked to protect your device\"", "a": "Android shows this for any app installed from outside Google Play that asks for notification access. Music Controls needs that access: it is the only way Android lets an app see what plays in other apps. The app has no internet access, so it cannot send your data anywhere; it only passes the song to Discord on your phone." },
+				{ "q": "How do I install the app anyway?", "a": "1. Open the Play Store, tap your profile picture, then Play Protect.\n2. Tap the gear icon and turn off Scan apps with Play Protect.\n3. Install the Music Controls app again.\n4. Go back to Play Protect and turn scanning on again. The app keeps working." }
+			]
 		},
 		"dariuss.transparent-youbar": { "category": "look", "icon": "layers", "hue": 214, "tags": ["Pairs with Music Controls"] },
 		"dariuss.better-toasts": { "category": "look", "icon": "bell", "hue": 36, "tags": [] },

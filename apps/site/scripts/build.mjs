@@ -81,6 +81,7 @@ const plugins = Object.entries(index.plugins).map(([id, entry]) => {
 		hue: extra.hue ?? 222,
 		tags: extra.tags ?? [],
 		note: extra.note ?? null,
+		help: extra.help ?? [],
 		theme: folder?.path.startsWith('themes/') ?? false,
 		android: !!folder?.manifest.dist?.android,
 		source: folder ? `${GITHUB}/tree/main/${folder.path}` : GITHUB,
@@ -404,6 +405,7 @@ function pluginPage(p) {
 </header>
 <div class="issues" data-issues="${p.id}"></div>
 ${p.note ? `<p class="note">${icon('info')}<span>${esc(p.note)}</span></p>` : ''}
+${p.help.length ? `<section class="section faq plugin-help"><h2>Good to know</h2>${p.help.map(h => `<details><summary>${esc(h.q)}</summary><p>${esc(h.a)}</p></details>`).join('')}</section>` : ''}
 ${
 	p.shots.length
 		? `<section class="gallery" aria-label="Screenshots">${p.shots
@@ -488,6 +490,7 @@ function installPage() {
 	<h2>Questions</h2>
 	<details><summary>I used the GitHub link before. Do I need to change it?</summary><p>No. The GitHub link keeps working and gets the same updates. This site's link is shorter and loads faster.</p></details>
 	<details><summary>Do the plugins work on iPhone?</summary><p>Yes, all of them. Only a few extras need Android, like playing music from apps other than Spotify in Music Controls. Each plugin page says when something is Android only.</p></details>
+	<details><summary>Android says "App blocked to protect your device" for the Music Controls app</summary><p>Android shows this for any app installed from outside Google Play that asks for notification access. Music Controls needs that access: it is the only way Android lets an app see what plays in other apps. The app has no internet access, so it cannot send your data anywhere; it only passes the song to Discord on your phone.<br>1. Open the Play Store, tap your profile picture, then Play Protect.<br>2. Tap the gear icon and turn off Scan apps with Play Protect.<br>3. Install the Music Controls app again.<br>4. Go back to Play Protect and turn scanning on again. The app keeps working.</p></details>
 	<details><summary>Do the plugins collect any data?</summary><p>No. They send no statistics and no reports anywhere. A plugin only talks to an outside service when you turn on a feature that needs one, like a translation provider.</p></details>
 	<details><summary>A plugin broke something. What now?</summary><p>Turn it off in <b>Settings → Plugins</b>, then <a href="/feedback/new?type=bug">report the bug</a>. If it only breaks together with another plugin, <a href="/feedback/new?type=conflict">report a conflict</a> and paste that plugin's link.</p></details>
 </section>`

@@ -3902,3 +3902,7 @@ body {
 .tester-pill.removed {
 	color: var(--bad);
 }
+
+.plugin-help details p {
+	white-space: pre-line;
+}
