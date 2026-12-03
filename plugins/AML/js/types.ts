@@ -42,9 +42,9 @@ export const DefaultSettings = {
 	ignoredIds: '',
 	ignoredTargets: {} as Record<string, { scope: IgnoreScope; name: string }>,
 	captureMode: 'all' as 'all' | 'loaded',
-	cacheLimit: 100000,
-	/** Set once the cache limit was raised to 100000 for an update from an older version. */
-	cacheRaised: true,
+	cacheLimit: 50000,
+	/** 2 once the cache limit was set to 50000 for an update from an older version. */
+	cacheLimitSet: 2,
 	onlySelectedServers: false,
 	serverIds: [] as string[],
 	keepDMs: true,
@@ -95,7 +95,8 @@ export const DefaultSettings = {
 export type Settings = typeof DefaultSettings
 export type IgnoreScope = 'user' | 'server' | 'channel' | 'DM'
 
-export type Data = { settings: Settings; entries: Entry[]; recent: Snapshot[] }
+/** `recent` is only in what versions before 3.3.0 saved: the cache now has its own file. */
+export type Data = { settings: Settings; entries: Entry[]; recent?: Snapshot[] }
 
 export type FilterPlace = 'all' | 'servers' | 'dms'
 export type FilterSender = 'all' | 'people' | 'bots' | 'me' | 'others'

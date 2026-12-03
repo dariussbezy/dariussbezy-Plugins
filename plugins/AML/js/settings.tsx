@@ -22,13 +22,22 @@ import type {
 	Settings,
 } from './types'
 
+type CacheInfo = { size: number; limit: number; bytes: number; files: number }
+
+/** A size in bytes the way phones show it. */
+function formatBytes(bytes: number) {
+	if (bytes < 1024) return `${bytes} B`
+	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
+	return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
 type Controller = {
 	journal: Journal
 	HistoryView: ComponentType<HistoryViewProps>
 	ignored(): { id: string; scope: IgnoreScope | undefined; name: string }[]
 	toggleIgnored(id: string): void
 	capture(): string
-	cache(): { size: number; limit: number }
+	cache(): CacheInfo
 	clearHistory(): void
 	clearCache(): void
 	confirm(title: string, content: string, onConfirm: () => void): void
@@ -579,8 +588,8 @@ function Screens({
 }
 
 /** How full the message cache is; read again every 2 seconds while shown. */
-function CacheMeter({ read }: { read(): { size: number; limit: number } }) {
-	const [{ size, limit }, setCache] = useState(read)
+function CacheMeter({ read }: { read(): CacheInfo }) {
+	const [{ size, limit, bytes, files }, setCache] = useState(read)
 	useEffect(() => {
 		const timer = setInterval(() => setCache(read()), 2000)
 		return () => clearInterval(timer)
@@ -619,6 +628,11 @@ function CacheMeter({ read }: { read(): { size: number; limit: number } }) {
 					}}
 				/>
 			</View>
+			<Design.Text variant="text-xs/normal" color="text-muted">
+				{files
+					? `Saved on the phone: ${formatBytes(bytes)} in ${files} ${files === 1 ? 'file' : 'files'}.`
+					: 'Not saved on the phone yet.'}
+			</Design.Text>
 			<Design.Text variant="text-xs/normal" color="text-muted">
 				{share >= 1
 					? 'Full: each new message replaces the oldest one in the cache.'

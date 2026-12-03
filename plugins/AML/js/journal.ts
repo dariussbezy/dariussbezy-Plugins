@@ -1,7 +1,10 @@
 import {
+	exists,
 	existsSync,
 	getConstants,
+	readFile,
 	readFileSync,
+	rm,
 	writeFile,
 } from '@valenced/modules/native/fs'
 import { JournalLimit, MaxCacheSize, MinCacheSize } from './engine'
@@ -24,6 +27,55 @@ type Backup = { at: number; settings?: Settings; entries: Entry[] }
 function backupPath(slot: number) {
 	const { data } = getConstants()
 	return `${data.replace(/\/$/, '')}/dariuss-aml-backup-${slot}.json`
+}
+
+/** Size of a text saved as UTF-8, without copying it. */
+export function byteLength(text: string) {
+	let bytes = 0
+	for (let i = 0; i < text.length; i++) {
+		const code = text.charCodeAt(i)
+		if (code < 0x80) bytes++
+		else if (code < 0x800) bytes += 2
+		else if (code >= 0xd800 && code < 0xdc00) {
+			// A pair of surrogates is one 4-byte character.
+			bytes += 4
+			i++
+		} else bytes += 3
+	}
+	return bytes
+}
+
+/** The numbers of the saved cache files. */
+export async function readIndex(path: string): Promise<number[]> {
+	try {
+		if (!(await exists(path))) return []
+		const list = JSON.parse(await readFile(path)) as unknown
+		return Array.isArray(list)
+			? list.filter((chunk): chunk is number => Number.isInteger(chunk))
+			: []
+	} catch {
+		return []
+	}
+}
+
+/** Whether a backup copy exists to fill empty storage from. */
+export const hasBackup = () => !!readBackup()?.entries
+
+/** The saved message cache. A file that cannot be read is deleted, so the next start is clean. */
+export async function readCache(
+	path: string,
+	sized?: (bytes: number) => void,
+): Promise<Snapshot[]> {
+	try {
+		if (!(await exists(path))) return []
+		const text = await readFile(path)
+		sized?.(byteLength(text))
+		const list = JSON.parse(text) as unknown
+		return Array.isArray(list) ? (list as Snapshot[]) : []
+	} catch {
+		await rm(path).catch(() => false)
+		return []
+	}
 }
 
 function readBackup(): Backup | undefined {
@@ -53,13 +105,10 @@ type Storage = { set(data: Data, replace: true): Promise<unknown> }
 /** Turns whatever was saved by an older version into valid settings. */
 function normalizeSettings(saved: Partial<Settings> | undefined): Settings {
 	const settings = { ...DefaultSettings, ...saved }
-	// 3.2.0 raised everyone's cache to 100000 messages once; a bigger limit is kept.
-	if (saved && saved.cacheRaised !== true) {
-		settings.cacheLimit = Math.max(
-			Number(settings.cacheLimit) || 0,
-			DefaultSettings.cacheLimit,
-		)
-		settings.cacheRaised = true
+	// 3.3.2 set everyone's cache to 50000 messages once; a limit changed after that is kept.
+	if (saved && saved.cacheLimitSet !== 2) {
+		settings.cacheLimit = DefaultSettings.cacheLimit
+		settings.cacheLimitSet = 2
 	}
 	if (typeof settings.ignoredIds !== 'string') settings.ignoredIds = ''
 	if (![0, 1, 7, 30].includes(settings.retentionDays))
@@ -117,7 +166,13 @@ function normalizeEntry(entry: Entry): Entry {
 /** Settings and the journal of edits and deletions, saved to disk a moment after each change. */
 export function createJournal(options: {
 	storage: Storage
-	snapshot(): Snapshot[]
+	/** The message cache, saved in files of at most ChunkSize messages. */
+	cache: {
+		take(): { changed: Map<number, Snapshot[]>; used: number[] }
+		markAll(): void
+		file(chunk: number): string
+		index: string
+	}
 	report(error: unknown): void
 }) {
 	const listeners = new Set<() => void>()
@@ -127,6 +182,31 @@ export function createJournal(options: {
 	let backedUpAt = 0
 	let slot = 0
 	let backupTimer: ReturnType<typeof setTimeout> | undefined
+	/** Bytes of each saved cache file, by its number. */
+	const cacheSizes = new Map<number, number>()
+
+	/** Writes the cache files that changed, removes emptied ones, then the list of files. */
+	function saveCache() {
+		const { changed, used } = options.cache.take()
+		if (!changed.size) return
+		const keep = state.settings.rememberReceived
+		writes = writes
+			.then(async () => {
+				for (const [chunk, list] of changed) {
+					const path = options.cache.file(chunk)
+					if (keep && list.length) {
+						const text = JSON.stringify(list)
+						await writeFile(path, text)
+						cacheSizes.set(chunk, byteLength(text))
+					} else {
+						await rm(path).catch(() => false)
+						cacheSizes.delete(chunk)
+					}
+				}
+				await writeFile(options.cache.index, JSON.stringify(keep ? used : []))
+			})
+			.catch(options.report)
+	}
 
 	function backup() {
 		if (backupTimer !== undefined) {
@@ -181,11 +261,11 @@ export function createJournal(options: {
 		const data: Data = {
 			settings,
 			entries: settings.persist ? prune(entries) : [],
-			recent: settings.rememberReceived ? options.snapshot() : [],
 		}
 		writes = writes
 			.then(() => options.storage.set(data, true))
 			.catch(options.report)
+		saveCache()
 		scheduleBackup(backupNow)
 		return writes
 	}
@@ -245,6 +325,8 @@ export function createJournal(options: {
 			const settings = { ...before, ...patch }
 			state = { settings, entries: prune(state.entries, settings) }
 			emit()
+			if (before.rememberReceived && !settings.rememberReceived)
+				options.cache.markAll()
 			if (
 				(before.persist && !settings.persist) ||
 				(before.rememberReceived && !settings.rememberReceived)
@@ -266,6 +348,16 @@ export function createJournal(options: {
 			}
 			emit()
 			void flush(true)
+		},
+		/** Records the size of a cache file read at the start. */
+		cacheFileRead(chunk: number, bytes: number) {
+			cacheSizes.set(chunk, bytes)
+		},
+		/** How much the saved cache takes on the phone. */
+		cacheFiles() {
+			let bytes = 0
+			for (const size of cacheSizes.values()) bytes += size
+			return { bytes, files: cacheSizes.size }
 		},
 		/** The cache changed; save it if it is being remembered. */
 		touched() {

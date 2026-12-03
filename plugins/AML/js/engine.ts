@@ -37,8 +37,10 @@ type SyncChanges = {
 export const MaxCacheSize = 200000
 export const MinCacheSize = 100
 export const JournalLimit = 2000
+/** Messages per saved cache file: small enough for any phone to read at once. */
+export const ChunkSize = 5000
 const TextLimit = 1600
-const FieldLimit = 6000
+const FieldLimit = 3000
 const SnapshotAge = 7 * 24 * 60 * 60 * 1000
 const DiscordEpoch = 1420070400000n
 /** Messages newer than this when a page arrives may simply have been sent after it was fetched. */
@@ -61,7 +63,6 @@ const KeptFields = [
 	'type',
 	'flags',
 	'sticker_items',
-	'components',
 ]
 
 type Env = {
@@ -88,6 +89,27 @@ function pingInfo(snapshot: Snapshot): PingInfo & { content: string } {
 
 export function createEngine(env: Env) {
 	const recent = new Map<string, Snapshot>()
+	// Each cached message belongs to one saved file (chunk), numbered in the order messages came,
+	// so a save rewrites only the files whose messages changed.
+	let seq = 0
+	const chunkOf = new Map<string, number>()
+	const dirty = new Set<number>()
+	const put = (key: string, message: Snapshot) => {
+		const old = chunkOf.get(key)
+		if (old !== undefined) dirty.add(old)
+		const chunk = Math.floor(seq++ / ChunkSize)
+		recent.set(key, message)
+		chunkOf.set(key, chunk)
+		dirty.add(chunk)
+	}
+	const drop = (key: string) => {
+		const chunk = chunkOf.get(key)
+		if (chunk !== undefined) {
+			dirty.add(chunk)
+			chunkOf.delete(key)
+		}
+		return recent.delete(key)
+	}
 	const keyOf = (channelId: string, id: string) => `${channelId}:${id}`
 	let ignoredSource = ''
 	let ignored = new Set<string>()
@@ -217,13 +239,13 @@ export function createEngine(env: Env) {
 			MinCacheSize,
 			Math.min(MaxCacheSize, env.settings().cacheLimit),
 		)
-		while (recent.size > limit) recent.delete(recent.keys().next().value!)
+		while (recent.size > limit) drop(recent.keys().next().value!)
 	}
 
 	function remember(message: Snapshot) {
 		const key = keyOf(message.channelId, message.id)
-		recent.delete(key)
-		if (!skipped(message)) recent.set(key, message)
+		drop(key)
+		if (!skipped(message)) put(key, message)
 		trim()
 	}
 
@@ -315,7 +337,7 @@ export function createEngine(env: Env) {
 			const older = event.hasMoreBefore === false && !event.isAfter && id < low
 			if (!(inside || newer || older)) continue
 			log('deleted', snapshot)
-			recent.delete(keyOf(channelId, snapshot.id))
+			drop(keyOf(channelId, snapshot.id))
 			seen = true
 		}
 		return seen
@@ -432,7 +454,7 @@ export function createEngine(env: Env) {
 				// Removed only from this phone (a failed send, a dismissed "Only you can see this").
 				const ephemeral = Number(before?.original?.flags ?? 0) & 64
 				if (before && !event.local && !ephemeral) log('deleted', before)
-				recent.delete(keyOf(channelId, id))
+				drop(keyOf(channelId, id))
 			}
 		} else {
 			return false
@@ -447,10 +469,68 @@ export function createEngine(env: Env) {
 		/** Drops cached messages that the current filters would no longer keep. */
 		prune() {
 			for (const [key, message] of recent) {
-				if (skipped(message)) recent.delete(key)
+				if (skipped(message)) drop(key)
 			}
 		},
-		clear: () => recent.clear(),
+		clear() {
+			for (const chunk of chunkOf.values()) dirty.add(chunk)
+			recent.clear()
+			chunkOf.clear()
+		},
+		/** Every saved file is written again (or removed) at the next save. */
+		markAll() {
+			for (const chunk of chunkOf.values()) dirty.add(chunk)
+		},
+		/** The messages of each file that changed since the last call, and every file in use. */
+		takeChanges() {
+			const changed = new Map<number, Snapshot[]>()
+			if (!dirty.size) return { changed, used: [] as number[] }
+			for (const chunk of dirty) changed.set(chunk, [])
+			dirty.clear()
+			const used = new Set<number>()
+			for (const [key, message] of recent) {
+				const chunk = chunkOf.get(key)
+				if (chunk === undefined) continue
+				used.add(chunk)
+				if (fresh(message)) changed.get(chunk)?.push(message)
+			}
+			return { changed, used: [...used].sort((a, b) => a - b) }
+		},
+		/** New messages go after the saved files, never into one of them. */
+		startAfter(chunks: readonly number[]) {
+			const last = chunks.reduce((max, chunk) => Math.max(max, chunk), -1)
+			seq = Math.max(seq, (last + 1) * ChunkSize)
+		},
+		/** Puts the saved files back, as older than anything that came in since the start. */
+		restoreSaved(files: readonly { chunk: number; messages: Snapshot[] }[]) {
+			const live = [...recent]
+			const liveKeys = new Set(live.map(([key]) => key))
+			recent.clear()
+			for (const { chunk, messages } of files) {
+				for (const message of messages) {
+					const key =
+						message?.id && message.channelId
+							? keyOf(message.channelId, message.id)
+							: undefined
+					if (
+						!key ||
+						liveKeys.has(key) ||
+						!fresh(message) ||
+						skipped(message)
+					) {
+						dirty.add(chunk)
+						continue
+					}
+					const before = chunkOf.get(key)
+					if (before !== undefined) dirty.add(before)
+					recent.delete(key)
+					recent.set(key, message)
+					chunkOf.set(key, chunk)
+				}
+			}
+			for (const [key, message] of live) recent.set(key, message)
+			trim()
+		},
 		size: () => recent.size,
 		/** How many messages the cache holds at most right now. */
 		limit: () =>

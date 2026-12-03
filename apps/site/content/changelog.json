@@ -1,6 +1,19 @@
 [
 	{
 		"date": "2026-12-03",
+		"slug": "2026-12-03-adv-message-logger-3-3",
+		"title": "Adv. Message Logger saves its cache in small files",
+		"new": [],
+		"updated": [
+			{
+				"id": "dariuss.advanced-message-logger",
+				"version": "3.3.0",
+				"text": "Fixes Adv. Message Logger not starting with an out of memory error when its saved data grew very big. The message cache is now saved apart from the settings, in files of up to 5000 messages that are read one at a time, and only the files that changed are written again. Cached messages take less space. The settings show how much the saved cache takes on the phone, under the cache bar. The cache limit is set to 50000 messages once with this update; you can change it again afterwards."
+			}
+		]
+	},
+	{
+		"date": "2026-12-03",
 		"slug": "2026-12-03-message-presets",
 		"title": "Message Presets: your own slash commands",
 		"new": [

@@ -1,5 +1,8 @@
 import { onAnyFluxEventDispatched } from '@valenced/discord/flux'
+import { pluginStoragePathFor } from '@valenced/json-storage'
+import { exists, readFile, rm } from '@valenced/modules/native/fs'
 import { AppState } from 'react-native'
+import manifest from '../manifest.json'
 import {
 	configureAlerts,
 	confirm,
@@ -20,7 +23,7 @@ import {
 import { createEngine } from './engine'
 import { ColorRows, HistoryView, Swatch } from './history'
 import { createInline, isSynthetic } from './inline'
-import { createJournal } from './journal'
+import { createJournal, hasBackup, readCache, readIndex } from './journal'
 import { installMenus } from './menus'
 import SettingsComponent, { setController } from './settings'
 import { DefaultSettings } from './types'
@@ -32,6 +35,7 @@ import type {
 	IgnoreScope,
 	InlineProvider,
 	Settings,
+	Snapshot,
 } from './types'
 
 /** Settings that change how rows are drawn in chat. */
@@ -87,7 +91,9 @@ export default plugin<{ jsonStorage: Data }>({
 	},
 	jsonStorage: {
 		load: true,
-		default: { settings: DefaultSettings, entries: [], recent: [] },
+		// A new file: the old storage.json also held the message cache and grew too big to read.
+		file: 'journal.json',
+		default: { settings: DefaultSettings, entries: [] },
 	},
 	async start({ jsonStorage, cleanup, plugin: instance }) {
 		const report = (error: unknown) => instance.reportError(error)
@@ -95,9 +101,17 @@ export default plugin<{ jsonStorage: Data }>({
 		const entryListeners = new Set<(entry: Entry) => void>()
 		let received = 0
 
+		const cacheFile = (chunk: number) =>
+			pluginStoragePathFor(manifest.id, `cache-${chunk}.json`)
+		const cacheIndex = pluginStoragePathFor(manifest.id, 'cache-index.json')
 		const journal = createJournal({
 			storage: jsonStorage,
-			snapshot: () => engine.snapshot(),
+			cache: {
+				take: () => engine.takeChanges(),
+				markAll: () => engine.markAll(),
+				file: cacheFile,
+				index: cacheIndex,
+			},
 			report,
 		})
 		const settings = () => journal.state().settings
@@ -236,8 +250,54 @@ export default plugin<{ jsonStorage: Data }>({
 		sampleProviders.add(offerSamples)
 		cleanup(() => sampleProviders.delete(offerSamples))
 
-		const restored = journal.load(await jsonStorage.get())
-		if (settings().rememberReceived) engine.restore(restored)
+		const saved = await jsonStorage.get()
+		// Versions before 3.3.0 saved everything in storage.json. It is read only when there is no
+		// backup copy to start from (it can be too big to read), then deleted.
+		const oldFile = pluginStoragePathFor(manifest.id)
+		const hadOld = await exists(oldFile).catch(() => false)
+		let old: Partial<Data> | undefined
+		if (hadOld && !saved?.entries?.length && !hasBackup()) {
+			try {
+				old = JSON.parse(await readFile(oldFile)) as Partial<Data>
+			} catch {
+				// Too big or broken: the settings start from the defaults.
+			}
+		}
+		const fromOld = journal.load(old ?? saved)
+		// The cache is read one file at a time after the start, so no read is ever large.
+		const chunks = await readIndex(cacheIndex)
+		engine.startAfter(chunks)
+		const singleFile = pluginStoragePathFor(manifest.id, 'cache.json')
+		void (async () => {
+			// One file of the 3.3.0 test version.
+			const hadSingle = await exists(singleFile).catch(() => false)
+			const extra = hadSingle ? await readCache(singleFile) : []
+			if (settings().rememberReceived) {
+				const files: { chunk: number; messages: Snapshot[] }[] = []
+				for (const chunk of chunks)
+					files.push({
+						chunk,
+						messages: await readCache(cacheFile(chunk), bytes =>
+							journal.cacheFileRead(chunk, bytes),
+						),
+					})
+				engine.restoreSaved(files)
+				engine.restore([...fromOld, ...extra])
+			} else {
+				for (const chunk of chunks)
+					await rm(cacheFile(chunk)).catch(() => false)
+				if (chunks.length) await rm(cacheIndex).catch(() => false)
+			}
+			if (fromOld.length || extra.length) await journal.flush()
+			if (hadSingle) await rm(singleFile)
+		})().catch(report)
+		if (hadOld) {
+			// Saved in the new files first, then the old one goes.
+			void journal
+				.flush(true)
+				.then(() => rm(oldFile))
+				.catch(report)
+		}
 
 		// A swipe away from the app kills it without stopping the plugin: save when it goes to the background.
 		const appState = AppState.addEventListener('change', state => {
@@ -332,8 +392,10 @@ export default plugin<{ jsonStorage: Data }>({
 					now.onlySelectedServers !== before.onlySelectedServers ||
 					now.serverIds !== before.serverIds ||
 					now.keepDMs !== before.keepDMs
-				)
+				) {
 					engine.prune()
+					journal.touched()
+				}
 				previous = current
 			}),
 		)
@@ -378,10 +440,15 @@ export default plugin<{ jsonStorage: Data }>({
 			toggleIgnored: id => toggleIgnored(id),
 			capture: () =>
 				`${received} new messages received this session · ${engine.size()} cached messages.`,
-			cache: () => ({ size: engine.size(), limit: engine.limit() }),
+			cache: () => ({
+				size: engine.size(),
+				limit: engine.limit(),
+				...journal.cacheFiles(),
+			}),
 			clearHistory: () => journal.remove(journal.state().entries),
 			clearCache() {
 				engine.clear()
+				journal.touched()
 				void journal.flush()
 			},
 			confirm: confirm,
