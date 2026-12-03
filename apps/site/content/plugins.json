@@ -17,6 +17,7 @@
 		"dariuss.message-actions": { "category": "messages", "icon": "sliders", "hue": 230, "tags": [] },
 		"dariuss.custom-quick-reactions": { "category": "messages", "icon": "smile", "hue": 42, "tags": ["Per server"] },
 		"dariuss.show-blocked": { "category": "messages", "icon": "eye", "hue": 280, "tags": [] },
+		"dariuss.message-presets": { "category": "messages", "icon": "chat", "hue": 152, "tags": ["Slash commands", "GIFs and photos"] },
 		"dariuss.image-editor": { "category": "media", "icon": "edit", "hue": 18, "tags": ["Photos and GIFs", "Text and shapes"] },
 		"dariuss.bulk-downloads": { "category": "media", "icon": "download", "hue": 160, "tags": [] },
 		"dariuss.music-controls": {

@@ -1,6 +1,19 @@
 [
 	{
 		"date": "2026-12-03",
+		"slug": "2026-12-03-message-presets",
+		"title": "Message Presets: your own slash commands",
+		"new": [
+			{
+				"id": "dariuss.message-presets",
+				"version": "1.0.0",
+				"text": "Make your own slash commands that send saved messages, GIFs and photos, next to Discord's own ones like /shrug. Buttons add everything without typing codes: text boxes and members the command asks for, your name, the channel, the date and time, the message you reply to (who wrote it, their name, their text), a random word, and formatting like bold, links, titles and quotes. Several messages per command (one at random or all), GIFs from Discord's GIF menu and photos from the gallery, send right away or put it in the chat bar first, answer the reply, send silently, and show a command only in chosen servers. Copy all commands as text to share or back them up."
+			}
+		],
+		"updated": []
+	},
+	{
+		"date": "2026-12-03",
 		"slug": "2026-12-03-adv-message-logger-3-2",
 		"title": "Adv. Message Logger stops showing messages as deleted when they are not",
 		"new": [],

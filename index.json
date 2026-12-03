@@ -1777,6 +1777,9 @@
       "channels": {
         "latest": "1.1.0"
       }
+    },
+    "dariuss.message-presets": {
+      "versions": {}
     }
   }
 }

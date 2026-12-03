@@ -1,0 +1,18 @@
+{
+	"format": 1,
+	"id": "dariuss.message-presets",
+	"name": "Message Presets",
+	"description": "Make your own slash commands that send saved messages, GIFs and photos, with Discord formatting, links and fill-ins.",
+	"author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
+	"icon": "SlashBoxIcon",
+	"version": "1.0.0",
+	"dependencies": {
+		"valenced.api": {
+			"version": ">=1 <2"
+		},
+		"discord": { "version": "*" }
+	},
+	"dist": {
+		"script": "index.js"
+	}
+}
