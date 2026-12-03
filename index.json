@@ -105,6 +105,19 @@
               "version": "*"
             }
           }
+        },
+        "3.2.0": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/edf28714c3d0414acf410eda430e762eea6d91cd/pool/dariuss.advanced-message-logger@3.2.0.zip",
+          "sha256": "40753a70e9e1b31d5b29c6ee7c4a0ea77cf972946fdc211a0dc3ae20126c7749",
+          "size": 34200,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
         }
       },
       "name": "Adv. Message Logger",
@@ -112,7 +125,7 @@
       "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
       "icon": "ChatMarkUnreadIcon",
       "channels": {
-        "latest": "3.1.1"
+        "latest": "3.2.0"
       }
     },
     "dariuss.ghost-ping-logger": {
