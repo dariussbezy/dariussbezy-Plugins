@@ -82,8 +82,13 @@ async function setup(env) {
 	for (const [table, columns] of Object.entries(COLUMNS)) {
 		const { results } = await env.DB.prepare(`PRAGMA table_info(${table})`).all()
 		const have = new Set(results.map(column => column.name))
-		for (const [name, type] of Object.entries(columns))
-			if (!have.has(name)) await env.DB.prepare(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`).run()
+		for (const [name, type] of Object.entries(columns)) {
+			if (have.has(name)) continue
+			await env.DB.prepare(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`).run()
+			// Roadmap items made before the flag existed: the owner's posts that are only a title.
+			if (name === 'roadmap_only' && env.OWNER_ID)
+				await env.DB.prepare('UPDATE site_posts SET roadmap_only = 1 WHERE author_id = ?1 AND body = title').bind(env.OWNER_ID).run()
+		}
 	}
 	await env.DB.batch(LATE_INDEXES.map(sql => env.DB.prepare(sql)))
 	ready = true
@@ -345,6 +350,7 @@ async function listPosts(request, url, env) {
 	}
 	if (TYPES.includes(type)) where.push(`p.type = ${bind(type)}`)
 	if (!user?.owner) where.push('p.hidden = 0')
+	where.push('p.roadmap_only = 0')
 	if (plugin) where.push(`p.plugin = ${bind(plugin)}`)
 	if (status === 'active') where.push(`p.status NOT IN ('done','declined','duplicate','wontfix','cantrepro')`)
 	else if (status === 'closed') where.push(`p.status IN ('done','declined','duplicate','wontfix','cantrepro')`)
@@ -376,7 +382,7 @@ async function similar(url, env) {
 	if (!query) return json({ posts: [] })
 	const { results } = await env.DB.prepare(
 		`SELECT p.id, p.type, p.title, p.status, p.score, p.plugin FROM site_posts_fts f JOIN site_posts p ON p.id = f.rowid
-		WHERE site_posts_fts MATCH ?1 AND p.hidden = 0 ORDER BY rank LIMIT 5`,
+		WHERE site_posts_fts MATCH ?1 AND p.hidden = 0 AND p.roadmap_only = 0 ORDER BY rank LIMIT 5`,
 	)
 		.bind(query)
 		.all()
@@ -463,6 +469,8 @@ async function createPost(request, url, env, context) {
 	if (text.length < 10 && !user.owner) throw new HttpError('Describe it in at least 10 characters.')
 	// The owner's own ideas can start straight in a roadmap column.
 	const status = user.owner && STATUSES[type].includes(input.status) ? input.status : 'open'
+	// Added from the Roadmap page: shown only there, not with the suggestions and reports.
+	const roadmapOnly = user.owner && input.roadmapOnly === true
 	const known = await plugins(env, url.origin)
 	let plugin = input.plugin || null
 	if (plugin && !known.has(plugin) && !(type === 'suggestion' && plugin === 'new')) throw new HttpError('Choose one of the plugins.')
@@ -473,17 +481,17 @@ async function createPost(request, url, env, context) {
 	const now = Date.now()
 	const created = await env.DB.prepare(
 		`INSERT INTO site_posts (type, title, body, plugin, meta, author_id, author_name, author_avatar, status, score,
-		created_at, updated_at, activity_at, status_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?10, 1, ?9, ?9, ?9, ?9)
+		created_at, updated_at, activity_at, status_at, roadmap_only) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?10, 1, ?9, ?9, ?9, ?9, ?11)
 		RETURNING id`,
 	)
-		.bind(type, title, text, plugin, meta ? JSON.stringify(meta) : null, user.id, user.name, user.avatar, now, status)
+		.bind(type, title, text, plugin, meta ? JSON.stringify(meta) : null, user.id, user.name, user.avatar, now, status, roadmapOnly ? 1 : 0)
 		.first()
 	await env.DB.batch([
 		env.DB.prepare('INSERT OR IGNORE INTO site_votes (post_id, user_id, at) VALUES (?1, ?2, ?3)').bind(created.id, user.id, now),
 		env.DB.prepare('UPDATE site_users SET posts = posts + 1 WHERE id = ?1').bind(user.id),
 		env.DB.prepare('INSERT OR IGNORE INTO site_follows (post_id, user_id, at) VALUES (?1, ?2, ?3)').bind(created.id, user.id, now),
 	])
-	if (env.DISCORD_WEBHOOK) context.waitUntil(notify(env, url.origin, { id: created.id, type, title, text, plugin, user, known }))
+	if (env.DISCORD_WEBHOOK && !roadmapOnly) context.waitUntil(notify(env, url.origin, { id: created.id, type, title, text, plugin, user, known }))
 	return json({ id: created.id }, 201)
 }
 
@@ -727,7 +735,7 @@ async function profile(env, id) {
 		.first()
 	if (!user) return fail('This person has not posted here.', 404)
 	const { results: posts } = await env.DB.prepare(
-		`SELECT ${LIST_COLUMNS} FROM site_posts WHERE author_id = ?1 AND hidden = 0 ORDER BY id DESC LIMIT 30`,
+		`SELECT ${LIST_COLUMNS} FROM site_posts WHERE author_id = ?1 AND hidden = 0 AND roadmap_only = 0 ORDER BY id DESC LIMIT 30`,
 	)
 		.bind(id)
 		.all()
@@ -960,7 +968,7 @@ async function roadmap(env) {
 /** How many suggestions, bugs and conflicts were posted, for the home page. */
 async function publicStats(env) {
 	const posts = {}
-	const { results } = await env.DB.prepare('SELECT type, COUNT(*) AS n FROM site_posts WHERE hidden = 0 GROUP BY type').all()
+	const { results } = await env.DB.prepare('SELECT type, COUNT(*) AS n FROM site_posts WHERE hidden = 0 AND roadmap_only = 0 GROUP BY type').all()
 	for (const row of results) posts[row.type] = row.n
 	return json({ posts })
 }

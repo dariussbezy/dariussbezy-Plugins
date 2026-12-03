@@ -147,7 +147,8 @@ SCHEMA.push(
 
 /** Columns added after the first version, per table. */
 export const COLUMNS = {
-	site_posts: { released_in: 'TEXT', credited: 'INTEGER NOT NULL DEFAULT 0' },
+	// roadmap_only: added from the Roadmap page by the owner, so it is not a suggestion or a report.
+	site_posts: { released_in: 'TEXT', credited: 'INTEGER NOT NULL DEFAULT 0', roadmap_only: 'INTEGER NOT NULL DEFAULT 0' },
 	site_comments: { edited_at: 'INTEGER', reply_to: 'INTEGER', reply_name: 'TEXT', reply_excerpt: 'TEXT' },
 	site_users: {
 		shipped: 'INTEGER NOT NULL DEFAULT 0',

@@ -52,7 +52,7 @@ form?.addEventListener('submit', async event => {
 	const button = form.querySelector('button[type="submit"]')
 	button.disabled = true
 	try {
-		await api('/api/posts', { method: 'POST', body: data })
+		await api('/api/posts', { method: 'POST', body: { ...data, roadmapOnly: true } })
 		form.reset()
 		form.hidden = true
 		toast('Added to the roadmap.')
