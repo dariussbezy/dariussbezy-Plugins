@@ -2,7 +2,7 @@
 //
 // The pages, index.json and the plugin zips are static files: Cloudflare serves them without
 // running this worker, so they cost nothing and have no daily limit. The worker only runs for
-// /api/* and for /feedback/<id> (to put the post's title in the link preview Discord shows).
+// the home page (to give Valenced the index), /api/* and for /feedback/<id> (to put the post's title in the link preview Discord shows).
 //
 // Settings (Cloudflare → Workers → this worker → Settings → Variables and secrets):
 //   DISCORD_CLIENT_ID      variable, from the Discord Developer Portal app
@@ -1153,6 +1153,29 @@ async function decideTester(request, env, id, actor) {
 
 /* ---------- link previews for /feedback/<id> and /u/<id> ---------- */
 
+/** Link preview bots ask for the page even when they do not say they want HTML. */
+const PREVIEW_BOTS = /discordbot|twitterbot|facebookexternalhit|slackbot|telegrambot|whatsapp|linkedinbot|embedly/i
+
+/**
+ * The home page doubles as the repository URL: Valenced fetches the address as typed, without
+ * adding /index.json, and never asks for HTML. Browsers and link previews get the page.
+ * /index.json itself stays a static file, so links that end with it keep working.
+ */
+function repositoryRequest(request) {
+	if (request.method !== 'GET' && request.method !== 'HEAD') return false
+	if ((request.headers.get('accept') ?? '').includes('text/html')) return false
+	return !PREVIEW_BOTS.test(request.headers.get('user-agent') ?? '')
+}
+
+async function homePage(request, url, env) {
+	const index = repositoryRequest(request)
+	// Same request (and so the same If-None-Match), only the file differs: a 304 still works.
+	const asset = await env.ASSETS.fetch(index ? new Request(new URL('/index.json', url.origin), request) : request)
+	const response = new Response(asset.body, asset)
+	response.headers.append('vary', 'Accept, User-Agent')
+	return response
+}
+
 const PAGE_HEADERS = {
 	'content-type': 'text/html; charset=utf-8',
 	'cache-control': 'no-cache',
@@ -1211,6 +1234,7 @@ export default {
 		try {
 			const thread = path.match(/^\/feedback\/(\d+)$/)
 			const person = path.match(/^\/u\/(\d{5,24})$/)
+			if (path === '/') return await homePage(request, url, env)
 			if (!path.startsWith('/api/') && !thread && !person) return env.ASSETS.fetch(request)
 			if (thread || person) {
 				// The page itself never depends on the database: without it, it opens without the link preview.
