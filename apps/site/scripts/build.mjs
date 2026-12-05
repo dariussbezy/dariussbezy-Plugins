@@ -907,7 +907,8 @@ for (const entry of Object.values(served.plugins))
 		const from = join(repo, 'pool', file)
 		if (!existsSync(from)) continue // keeps the GitHub address for a zip the clone does not have
 		cpSync(from, join(out, 'pool', file))
-		version.url = `${SITE}/pool/${file}`
+		// Encoded, so Valenced gets the zip without a redirect from @ to %40.
+		version.url = `${SITE}/pool/${encodeURIComponent(file)}`
 		copied++
 	}
 write('index.json', `${JSON.stringify(served, null, 2)}\n`)
