@@ -117,6 +117,9 @@ export default plugin<{ jsonStorage: Data }>({
 		const settings = () => journal.state().settings
 		configureAlerts(entries => journal.remove(entries))
 
+		/** Whether AML put this deleted message back in the chat itself (asked only after the start). */
+		const putBack = (channelId: string, id: string) =>
+			inline.isKept(channelId, id)
 		const engine = createEngine({
 			settings,
 			currentUserId: getCurrentUserId,
@@ -150,15 +153,15 @@ export default plugin<{ jsonStorage: Data }>({
 			},
 			present(channelId, ids, at) {
 				const shown = new Set(ids)
-				const wrong = journal
-					.state()
-					.entries.filter(
-						entry =>
-							entry.kind === 'deleted' &&
-							entry.at < at &&
-							entry.before.channelId === channelId &&
-							shown.has(entry.before.id),
-					)
+				const wrong = journal.state().entries.filter(
+					entry =>
+						entry.kind === 'deleted' &&
+						entry.at < at &&
+						entry.before.channelId === channelId &&
+						shown.has(entry.before.id) &&
+						// A deleted message AML put back in the chat is not proof it still exists.
+						!putBack(channelId, entry.before.id),
+				)
 				journal.remove(wrong)
 			},
 		})
@@ -268,19 +271,33 @@ export default plugin<{ jsonStorage: Data }>({
 		const chunks = await readIndex(cacheIndex)
 		engine.startAfter(chunks)
 		const singleFile = pluginStoragePathFor(manifest.id, 'cache.json')
+		const startedAt = Date.now()
+		let stopped = false
+		cleanup(() => {
+			stopped = true
+		})
+		const pause = (ms: number) =>
+			new Promise<void>(resolve => setTimeout(resolve, Math.max(0, ms)))
 		void (async () => {
+			// Discord draws its first screen first: the cache can be tens of thousands of messages.
+			await pause(1500)
+			if (stopped) return
 			// One file of the 3.3.0 test version.
 			const hadSingle = await exists(singleFile).catch(() => false)
 			const extra = hadSingle ? await readCache(singleFile) : []
 			if (settings().rememberReceived) {
 				const files: { chunk: number; messages: Snapshot[] }[] = []
-				for (const chunk of chunks)
+				for (const chunk of chunks) {
 					files.push({
 						chunk,
 						messages: await readCache(cacheFile(chunk), bytes =>
 							journal.cacheFileRead(chunk, bytes),
 						),
 					})
+					// One file at a time, so Discord stays responsive while they are read.
+					await pause(50)
+					if (stopped) return
+				}
 				engine.restoreSaved(files)
 				engine.restore([...fromOld, ...extra])
 			} else {
@@ -290,6 +307,9 @@ export default plugin<{ jsonStorage: Data }>({
 			}
 			if (fromOld.length || extra.length) await journal.flush()
 			if (hadSingle) await rm(singleFile)
+			// The chats Discord loaded meanwhile are compared with the cache once both are there.
+			await pause(startedAt + 3000 - Date.now())
+			if (!stopped) catchUp()
 		})().catch(report)
 		if (hadOld) {
 			// Saved in the new files first, then the old one goes.
@@ -361,7 +381,7 @@ export default plugin<{ jsonStorage: Data }>({
 
 		// Discord may load the open channel before this plugin listens (or while its data loads), so
 		// the channels it already holds are compared with what was seen before, once it settled.
-		const catchUp = setTimeout(() => {
+		function catchUp() {
 			try {
 				let seen = false
 				for (const channelId of new Set(
@@ -374,8 +394,7 @@ export default plugin<{ jsonStorage: Data }>({
 			} catch (error) {
 				report(error)
 			}
-		}, 3000)
-		cleanup(() => clearTimeout(catchUp))
+		}
 
 		let previous = journal.state()
 		cleanup(

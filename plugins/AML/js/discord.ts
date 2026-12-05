@@ -93,6 +93,7 @@ export function heldPage(channelId: string) {
 }
 
 export const getChannel = (id: string) => stores().ChannelStore?.getChannel(id)
+
 export const getMessage = (channelId: string, id: string) =>
 	stores().MessageStore?.getMessage(channelId, id)
 export const getGuildName = (id: string) =>
@@ -172,13 +173,11 @@ type LoadedMessages = {
 	has?(id: string): boolean
 }
 
-const JUMP_STEP = 400
-/** About 20 seconds of checking: long enough for a slow load of old messages. */
-const JUMP_TRIES = 50
-/** Discord's jump is asked again at most this many times. */
-const JUMP_MAX = 8
-/** How long the message must stay the jump target before the check stops. */
-const JUMP_STABLE_MS = 2000
+/** How often, and how long, the chat is checked after a jump. */
+const CHECK_EVERY = 500
+const CHECK_FOR = 10_000
+/** Discord's own jump gets this long before anything is done in its place. */
+const GRACE = 2500
 let jumpTimer: ReturnType<typeof setTimeout> | undefined
 
 /** Discord's own message route (notifications, message links): right server for threads too. */
@@ -278,11 +277,41 @@ async function loadAround(channelId: string, messageId: string) {
 	} as never)
 }
 
-const isLanded = (channelId: string, messageId: string) => {
-	const loaded = loadedIn(channelId)
-	if (!loaded || loaded.ready === false || loaded.loadingMore) return false
-	if (!loaded.has?.(messageId)) return false
-	return 'jumpTargetId' in loaded ? loaded.jumpTargetId === messageId : true
+/**
+ * Discord's route jumps by itself, the way a notification does, and nothing must jump again after
+ * it: Discord clears its jump target once it got there, and a second jump reloads the chat. Only
+ * when the chat settled without the message (a deleted message, or one Discord skipped) is the page
+ * around it loaded from the server, once.
+ */
+function watchJump(channelId: string, messageId: string) {
+	const started = Date.now()
+	const check = () => {
+		jumpTimer = setTimeout(() => {
+			const selected = (
+				stores().SelectedChannelStore as unknown as
+					| { getChannelId(): string | null | undefined }
+					| undefined
+			)?.getChannelId()
+			const waited = Date.now() - started
+			if (
+				selected === channelId &&
+				waited >= GRACE &&
+				isMissing(channelId, messageId)
+			) {
+				void loadAround(channelId, messageId).catch(() =>
+					messageActions()?.jumpToMessage({
+						channelId,
+						messageId,
+						flash: true,
+						jumpType: 'ANIMATED',
+					}),
+				)
+				return
+			}
+			if (waited < CHECK_FOR) check()
+		}, CHECK_EVERY)
+	}
+	check()
 }
 
 /**
@@ -302,15 +331,8 @@ export function jumpToMessage(channelId: string, messageId: string) {
 	const guildId = isDirect(channel)
 		? '@me'
 		: (channel.guild_id ?? channel.guildId ?? '@me')
-	const jump = () =>
-		messageActions()?.jumpToMessage({
-			channelId,
-			messageId,
-			flash: true,
-			jumpType: 'ANIMATED',
-		})
 	// Discord's own route carries the message, so its chat screen jumps natively, as it does for a
-	// notification. The check below repeats Discord's jump only if the message did not load.
+	// notification.
 	const route = routing()
 	if (typeof route?.transitionToMessage === 'function')
 		route.transitionToMessage(channelId, messageId)
@@ -318,46 +340,8 @@ export function jumpToMessage(channelId: string, messageId: string) {
 		router.transitionToGuild(guildId, channelId, messageId, {
 			openChannel: true,
 		})
-	if (!messageActions()) return true
 	clearTimeout(jumpTimer)
-	let tries = 0
-	let jumps = 0
-	let fetched = false
-	let landedSince = 0
-	let lastJump = Date.now()
-	const next = () => {
-		jumpTimer = setTimeout(() => {
-			tries++
-			const selected = (
-				stores().SelectedChannelStore as unknown as
-					| { getChannelId(): string | null | undefined }
-					| undefined
-			)?.getChannelId()
-			if (selected === channelId) {
-				if (isLanded(channelId, messageId)) {
-					// Stop only once it stays put: a late load of the latest messages can still move it.
-					landedSince ||= Date.now()
-					if (Date.now() - landedSince >= JUMP_STABLE_MS) return
-				} else {
-					landedSince = 0
-					// Older messages take longer to fetch, so each new try waits a little more.
-					if (
-						jumps < JUMP_MAX &&
-						Date.now() - lastJump >= JUMP_STEP * (3 + jumps)
-					) {
-						if (!fetched && isMissing(channelId, messageId)) {
-							fetched = true
-							void loadAround(channelId, messageId).catch(() => jump())
-						} else jump()
-						lastJump = Date.now()
-						jumps++
-					}
-				}
-			}
-			if (tries < JUMP_TRIES) next()
-		}, JUMP_STEP)
-	}
-	next()
+	watchJump(channelId, messageId)
 	return true
 }
 

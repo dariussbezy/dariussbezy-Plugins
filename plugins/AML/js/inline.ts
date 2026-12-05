@@ -7,7 +7,7 @@ import {
 	withName,
 	withProps,
 } from '@valenced/modules/finders/filters'
-import { before, instead } from '@valenced/patcher'
+import { instead, before as patchBefore } from '@valenced/patcher'
 import { Platform, processColor } from 'react-native'
 import { getMessage } from './discord'
 import { isFormatted, parseMarkdown, plainText } from './markdown'
@@ -675,10 +675,16 @@ export function createInline(host: InlineHost) {
 	/** Keeps a message Discord is about to delete, if the journal says it should stay. */
 	function keep(location: Location) {
 		const key = keyOf(location.id, location.channelId)
-		if (!rendererFound || !retainedDeletion(key)) return false
-		const record = getMessage(location.channelId, location.id)
-		// Unsent and ephemeral messages are dismissed instead of retained.
-		if (record?.state !== 'SENT' || (record.flags ?? 0) & (1 << 6)) return false
+		if (!retainedDeletion(key)) return false
+		// A message AML put back after a restart is deleted again by Discord once the chat loads (it is
+		// not on the server). It stays, whatever Discord made of it.
+		if (!retained.has(key)) {
+			if (!rendererFound) return false
+			const record = getMessage(location.channelId, location.id)
+			// Unsent and ephemeral messages are dismissed instead of retained.
+			if (record?.state !== 'SENT' || (record.flags ?? 0) & (1 << 6))
+				return false
+		}
 		retained.set(key, location)
 		changed.add(key)
 		scheduleReconcile(false)
@@ -837,6 +843,17 @@ export function createInline(host: InlineHost) {
 		return filled === message ? payload : { ...payload, message: filled }
 	}
 
+	type HeldMessages = {
+		first?(): { id?: string } | undefined
+		last?(): { id?: string } | undefined
+	}
+	const heldMessages = (channelId: string) =>
+		(
+			Stores.MessageStore as unknown as
+				| { getMessages?(id: string): HeldMessages | undefined }
+				| undefined
+		)?.getMessages?.(channelId)
+
 	/** Adds retained deleted messages back when a channel's messages load. */
 	function onLoaded<T extends LoadedMessages>(loaded: T): T {
 		if (!Array.isArray(loaded.messages)) return loaded
@@ -858,6 +875,14 @@ export function createInline(host: InlineHost) {
 			.filter(isSnowflake)
 			.map(BigInt)
 			.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+		// A page of older messages ends right below the oldest one the chat holds, and a page of newer
+		// ones right above the newest: a deleted message between the two belongs to the page.
+		const held = heldMessages(payload.channelId)
+		const edge = payload.isBefore
+			? held?.first?.()?.id
+			: payload.isAfter
+				? held?.last?.()?.id
+				: undefined
 		const restored: Record<string, unknown>[] = []
 		for (const entry of host.entries()) {
 			const { before } = entry
@@ -888,7 +913,13 @@ export function createInline(host: InlineHost) {
 				!sorted.length &&
 				payload.hasMoreBefore === false &&
 				payload.hasMoreAfter === false
-			if (!(inside || older || newer || empty)) continue
+			const between =
+				sorted.length > 0 &&
+				isSnowflake(edge) &&
+				(payload.isBefore
+					? id > sorted[sorted.length - 1] && id < BigInt(edge)
+					: !!payload.isAfter && id < sorted[0] && id > BigInt(edge))
+			if (!(inside || older || newer || empty || between)) continue
 			present.add(before.id)
 			restored.push(rawOf(before))
 			retained.set(key, {
@@ -1025,7 +1056,7 @@ export function createInline(host: InlineHost) {
 					if (patched.has(actions)) return
 					patched.add(actions)
 					removers.push(
-						before(actions, 'sendMessage', args => {
+						patchBefore(actions, 'sendMessage', args => {
 							try {
 								return quoteDeleted(args)
 							} catch (error) {
@@ -1042,6 +1073,9 @@ export function createInline(host: InlineHost) {
 
 	return {
 		start,
+		/** Whether this deleted message is in the chat only because AML put it back. */
+		isKept: (channelId: string, id: string) =>
+			retained.has(keyOf(id, channelId)),
 		onCreate,
 		onDelete,
 		onDismiss,

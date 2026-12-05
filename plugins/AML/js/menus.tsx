@@ -3,7 +3,7 @@ import { ActionSheetActionCreators } from '@valenced/discord/actions'
 import { Design } from '@valenced/discord/design'
 import { getModules } from '@valenced/modules/finders'
 import { withName, withProps } from '@valenced/modules/finders/filters'
-import { before, instead } from '@valenced/patcher'
+import { instead, before as patchBefore } from '@valenced/patcher'
 import {
 	cloneElement,
 	createElement,
@@ -453,7 +453,7 @@ export function installMenus(host: MenuHost) {
 	try {
 		cleanups.push(
 			// Sheets opened lazily by Discord never match a name finder, so wrap their promise.
-			before(ActionSheetActionCreators, 'openLazy', args => {
+			patchBefore(ActionSheetActionCreators, 'openLazy', args => {
 				const [promise, key, context] = args
 				if (
 					!active ||

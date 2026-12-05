@@ -370,7 +370,12 @@ function jumpToMessage(entry: HistoryEntry, navigation: Navigation) {
 	const router = findByProps<{
 		transitionToChannel(id: string, options: object): void
 	}>('transitionToChannel')
-	if (!router || !jumper) return toast('Could not open this message')
+	// Discord's own message route, the one its notifications use: the chat jumps by itself.
+	const route = findByProps<{
+		transitionToMessage(channelId: string, messageId: string): void
+	}>('transitionToMessage', 'transitionToStaticChannelRoute')
+	if (!route && (!router || !jumper))
+		return toast('Could not open this message')
 	const { channelId, messageId } = entry
 	let screen: Navigation | undefined = navigation
 	for (let depth = 0; screen && depth < 8; depth++) {
@@ -378,10 +383,11 @@ function jumpToMessage(entry: HistoryEntry, navigation: Navigation) {
 			screen.popToTop ? screen.popToTop() : screen.goBack()
 		screen = screen.getParent?.()
 	}
-	router.transitionToChannel(channelId, {})
+	if (route) return route.transitionToMessage(channelId, messageId)
+	router?.transitionToChannel(channelId, {})
 	setTimeout(
 		() =>
-			jumper.jumpToMessage({
+			jumper?.jumpToMessage({
 				channelId,
 				messageId,
 				flash: true,

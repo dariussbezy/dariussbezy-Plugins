@@ -1,5 +1,28 @@
 [
 	{
+		"date": "2026-12-05",
+		"slug": "2026-12-05-jumps-and-restored-deletions",
+		"title": "Deleted messages stay after a restart, jumps land like notifications",
+		"new": [],
+		"updated": [
+			{
+				"id": "dariuss.advanced-message-logger",
+				"version": "3.3.1",
+				"text": "Fixes deleted messages disappearing from the chat after Discord restarts: they now stay, also at the edge between two loaded pages. A deleted message that is shown again no longer cancels its own entry in the history. The message cache is read after Discord shows its first screen, one file at a time, so starting Discord is lighter. Jump to message goes through Discord’s own route, the one notifications use, and loads the messages around a deleted message when it is not in the chat."
+			},
+			{
+				"id": "dariuss.jump-to-ping",
+				"version": "2.3.3",
+				"text": "Jumping to a ping uses Discord’s own route, the one notifications use, and no longer jumps again after it got there (which reloaded the chat). Discord is asked once more only if the message did not load."
+			},
+			{
+				"id": "dariuss.quick-translate",
+				"version": "2.4.4",
+				"text": "Opening a translated message from the history goes through Discord’s own route, the one notifications use, so the chat jumps straight to it."
+			}
+		]
+	},
+	{
 		"date": "2026-12-03",
 		"slug": "2026-12-03-adv-message-logger-3-3",
 		"title": "Adv. Message Logger saves its cache in small files",
