@@ -206,7 +206,8 @@ ${['motion', ...scripts].map(s => `<script type="module" src="/js/${s}.js"></scr
 
 /* ---------- shared pieces ---------- */
 
-const repoUrl = `${SITE}/index.json`
+// Valenced takes the home page as the repository address (the worker answers it with index.json).
+const repoUrl = SITE
 
 const tile = (p, size = '') => `<span class="tile ${size}" style="--h:${p.hue}">${icon(p.icon)}</span>`
 
