@@ -131,6 +131,19 @@
               "version": "*"
             }
           }
+        },
+        "3.3.1": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/dbc13ec38882785dcebe013d20b73efd240254c6/pool/dariuss.advanced-message-logger@3.3.1.zip",
+          "sha256": "a520b17933e29b062dbcc781209541fd39aae92a717c8a5cd72faa4839fa28a9",
+          "size": 35597,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
         }
       },
       "name": "Adv. Message Logger",
@@ -138,7 +151,7 @@
       "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
       "icon": "ChatMarkUnreadIcon",
       "channels": {
-        "latest": "3.3.0"
+        "latest": "3.3.1"
       }
     },
     "dariuss.ghost-ping-logger": {
@@ -417,6 +430,19 @@
               "version": "*"
             }
           }
+        },
+        "2.3.3": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/dbc13ec38882785dcebe013d20b73efd240254c6/pool/dariuss.jump-to-ping@2.3.3.zip",
+          "sha256": "940ea9e2d185899516412217a739285ce3c37d824444992b199ceda97ce5ef0d",
+          "size": 9734,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
         }
       },
       "name": "Jump to Ping",
@@ -424,7 +450,7 @@
       "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
       "icon": "AtIcon",
       "channels": {
-        "latest": "2.3.2"
+        "latest": "2.3.3"
       }
     },
     "dariuss.midnight-theme": {
@@ -793,6 +819,19 @@
               "version": "*"
             }
           }
+        },
+        "2.4.4": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/dbc13ec38882785dcebe013d20b73efd240254c6/pool/dariuss.quick-translate@2.4.4.zip",
+          "sha256": "7c99e247586d6f232bb68b663995318a3235dc7ae87e00a92f3e21cee6022a3c",
+          "size": 30337,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
         }
       },
       "name": "Quick Translate",
@@ -800,7 +839,7 @@
       "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
       "icon": "LanguageIcon",
       "channels": {
-        "latest": "2.4.3"
+        "latest": "2.4.4"
       }
     },
     "dariuss.voice-messages-to-text": {

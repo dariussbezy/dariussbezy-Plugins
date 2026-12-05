@@ -3,10 +3,10 @@
   "description": "dariussbezy's plugins for Valenced.",
   "channels": {
     "dariuss.quick-translate": {
-      "latest": "2.4.3"
+      "latest": "2.4.4"
     },
     "dariuss.jump-to-ping": {
-      "latest": "2.3.2"
+      "latest": "2.3.3"
     },
     "dariuss.voice-messages-to-text": {
       "latest": "2.2.3"
@@ -15,7 +15,7 @@
       "latest": "3.1.0"
     },
     "dariuss.advanced-message-logger": {
-      "latest": "3.3.0"
+      "latest": "3.3.1"
     },
     "dariuss.ghost-ping-logger": {
       "latest": "2.2.3"
