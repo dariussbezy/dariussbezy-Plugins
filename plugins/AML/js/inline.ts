@@ -11,6 +11,7 @@ import { instead, before as patchBefore } from '@valenced/patcher'
 import { Platform, processColor } from 'react-native'
 import { getMessage } from './discord'
 import { isFormatted, parseMarkdown, plainText } from './markdown'
+import type { Files, SavedFile } from './files'
 import type { Entry, InlineProvider, Settings } from './types'
 
 /** Marks the events AML dispatches itself, so capture ignores them. */
@@ -101,6 +102,54 @@ type InlineHost = {
 	providers: ReadonlySet<InlineProvider>
 	report(error: unknown): void
 	remove(entries: readonly Entry[]): void
+	/** Attachments of deleted messages saved on the phone. */
+	files: Pick<Files, 'get'>
+}
+
+type UploadActions = {
+	addFiles(options: {
+		channelId: string
+		draftType: number
+		files: object[]
+	}): void
+}
+/** Discord's DraftType.CHANNEL_MESSAGE. */
+const ChannelMessageDraft = 0
+/** Discord's UploadPlatform.REACT_NATIVE. */
+const ReactNativeUpload = 0
+
+/** Saved files put in the chat bar the way Discord's own picker does, so they are uploaded with the reply. */
+function attachFiles(channelId: string, saved: SavedFile[]) {
+	const files = saved.map((file, index) => {
+		const uri = file.path.startsWith('file://')
+			? file.path
+			: `file://${file.path}`
+		return {
+			id: `${Date.now()}${index}${Math.floor(Math.random() * 1e6)}`,
+			uri,
+			originalUri: uri,
+			mimeType: file.mime,
+			width: file.width,
+			height: file.height,
+			filename: file.name,
+			platform: ReactNativeUpload,
+		}
+	})
+	const [uploads] = lookupModule(
+		withProps<UploadActions & { addFile: unknown }>('addFiles', 'addFile'),
+	)
+	if (uploads) {
+		uploads.addFiles({ channelId, draftType: ChannelMessageDraft, files })
+		return
+	}
+	// Its action module loads only once a file is picked in a chat: its event is sent directly.
+	Dispatcher.dispatch({
+		type: 'UPLOAD_ATTACHMENT_ADD_FILES',
+		channelId,
+		files,
+		draftType: ChannelMessageDraft,
+		[SyntheticFlag]: true,
+	} as never)
 }
 
 const Red = '#ed4245'
@@ -976,11 +1025,18 @@ export function createInline(host: InlineHost) {
 		// A mention with the reply's ping turned off: shown, but that user is not notified.
 		const silent = !asName && options.allowedMentions?.replied_user === false
 		const attachments = snapshot.original?.attachments
-		const files = Array.isArray(attachments) ? attachments.length : 0
+		const total = Array.isArray(attachments) ? attachments.length : 0
+		// Saved files went into the chat bar with the reply; only the others are named.
+		const files = Math.max(
+			0,
+			total - (host.files.get(snapshot.channelId, snapshot.id)?.length ?? 0),
+		)
 		const text = String(snapshot.original?.content ?? snapshot.content).trim()
 		const parts = [
 			text,
-			files ? `(${files} attachment${files > 1 ? 's' : ''})` : '',
+			files
+				? `(${files} ${files < total ? 'more ' : ''}attachment${files > 1 ? 's' : ''})`
+				: '',
 		].filter(Boolean)
 		const own = message.content ?? ''
 		const room = Math.max(0, 1990 - own.length - mention.length)
@@ -1058,6 +1114,7 @@ export function createInline(host: InlineHost) {
 					removers.push(
 						patchBefore(actions, 'sendMessage', args => {
 							try {
+								if (typeof args[0] === 'string') attachedFor.delete(args[0])
 								return quoteDeleted(args)
 							} catch (error) {
 								host.report(error)
@@ -1071,8 +1128,38 @@ export function createInline(host: InlineHost) {
 		scheduleReconcile(true)
 	}
 
+	/** The reply each chat's bar already got the saved files for, so they are not added twice. */
+	const attachedFor = new Map<string, string>()
+
+	/** Replying to a deleted message AML put back: its saved files go into the chat bar. */
+	function onReply<T>(payload: T): T {
+		if (!active) return payload
+		const { channel, message } = payload as {
+			channel?: { id?: string }
+			message?: { id?: string; channel_id?: string }
+		}
+		const channelId = channel?.id ?? message?.channel_id
+		const id = message?.id
+		if (!channelId || !id || !retained.has(keyOf(id, channelId))) return payload
+		const saved = host.files.get(channelId, id)
+		if (!saved?.length || attachedFor.get(channelId) === id) return payload
+		attachedFor.set(channelId, id)
+		// After Discord set up the reply, so its chat bar is ready for the files.
+		setTimeout(() => {
+			try {
+				attachFiles(channelId, saved)
+			} catch (error) {
+				host.report(error)
+			}
+		}, 0)
+		return payload
+	}
+
 	return {
 		start,
+		onReply,
+		/** The reply was sent or dropped: the same message can get its files again. */
+		replyDone: (channelId: string) => void attachedFor.delete(channelId),
 		/** Whether this deleted message is in the chat only because AML put it back. */
 		isKept: (channelId: string, id: string) =>
 			retained.has(keyOf(id, channelId)),

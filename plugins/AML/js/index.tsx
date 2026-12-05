@@ -21,6 +21,7 @@ import {
 	isLoaded,
 } from './discord'
 import { createEngine } from './engine'
+import { createFiles } from './files'
 import { ColorRows, HistoryView, Swatch } from './history'
 import { createInline, isSynthetic } from './inline'
 import { createJournal, hasBackup, readCache, readIndex } from './journal'
@@ -115,6 +116,12 @@ export default plugin<{ jsonStorage: Data }>({
 			report,
 		})
 		const settings = () => journal.state().settings
+		const files = createFiles({
+			enabled: () => settings().saveAttachments,
+			entries: () => journal.state().entries,
+			report,
+		})
+		cleanup(files.stop)
 		configureAlerts(entries => journal.remove(entries))
 
 		/** Whether AML put this deleted message back in the chat itself (asked only after the start). */
@@ -143,6 +150,7 @@ export default plugin<{ jsonStorage: Data }>({
 					)
 				if (again) return
 				journal.record(entry)
+				files.logged(entry)
 				for (const listener of entryListeners) {
 					try {
 						listener(entry)
@@ -172,6 +180,7 @@ export default plugin<{ jsonStorage: Data }>({
 			providers,
 			report,
 			remove: entries => journal.remove(entries),
+			files,
 		})
 
 		// Ignoring: an id list in the settings, plus a name for each so the list stays readable.
@@ -267,6 +276,9 @@ export default plugin<{ jsonStorage: Data }>({
 			}
 		}
 		const fromOld = journal.load(old ?? saved)
+		// Saved files of entries that are gone (cleared, past the retention) are removed.
+		void files.load()
+		cleanup(journal.subscribe(files.prune))
 		// The cache is read one file at a time after the start, so no read is ever large.
 		const chunks = await readIndex(cacheIndex)
 		engine.startAfter(chunks)
@@ -354,6 +366,13 @@ export default plugin<{ jsonStorage: Data }>({
 			LOAD_MESSAGES_SUCCESS_CACHED: inline.onLoaded as never,
 			// The chat as saved on the phone, shown first after a restart.
 			LOCAL_MESSAGES_LOADED: inline.onLoaded as never,
+			// Replying to a deleted message: its saved files go into the chat bar.
+			CREATE_PENDING_REPLY: inline.onReply,
+			DELETE_PENDING_REPLY: payload => {
+				const { channelId } = payload as { channelId?: string }
+				if (channelId) inline.replyDone(channelId)
+				return payload
+			},
 		}
 		cleanup(
 			onAnyFluxEventDispatched(payload => {
@@ -463,8 +482,10 @@ export default plugin<{ jsonStorage: Data }>({
 				size: engine.size(),
 				limit: engine.limit(),
 				...journal.cacheFiles(),
+				attachments: files.stats(),
 			}),
 			clearHistory: () => journal.remove(journal.state().entries),
+			clearAttachments: () => files.clear(),
 			clearCache() {
 				engine.clear()
 				journal.touched()

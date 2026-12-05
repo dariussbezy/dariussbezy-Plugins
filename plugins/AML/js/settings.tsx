@@ -8,6 +8,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Image, Platform, ScrollView, View } from 'react-native'
 import manifest from '../manifest.json'
 import { MaxCacheSize, MinCacheSize } from './engine'
+import { MaxFileSize } from './files'
 import { ColorRows, Swatch } from './history'
 import ServerPicker from './servers'
 import { DefaultSettings } from './types'
@@ -22,7 +23,14 @@ import type {
 	Settings,
 } from './types'
 
-type CacheInfo = { size: number; limit: number; bytes: number; files: number }
+type CacheInfo = {
+	size: number
+	limit: number
+	bytes: number
+	files: number
+	/** Saved photos and files of deleted messages. */
+	attachments: { bytes: number; files: number }
+}
 
 /** A size in bytes the way phones show it. */
 function formatBytes(bytes: number) {
@@ -40,6 +48,7 @@ type Controller = {
 	cache(): CacheInfo
 	clearHistory(): void
 	clearCache(): void
+	clearAttachments(): void
 	confirm(title: string, content: string, onConfirm: () => void): void
 	notify(title: string, content: string): void
 }
@@ -134,6 +143,7 @@ function Screens({
 		cache,
 		clearHistory,
 		clearCache,
+		clearAttachments,
 		confirm,
 		notify,
 	},
@@ -518,19 +528,39 @@ function Screens({
 							'ClockIcon',
 							'Keep received messages after a restart so later edits and deletions are still recognized.',
 						)}
+						{toggle(
+							'saveAttachments',
+							'Save attachments of deleted messages',
+							'ImageIcon',
+							`Photos, videos and files up to ${MaxFileSize / 1024 / 1024} MB are saved when the message is deleted, since Discord removes them soon after. A reply to the deleted message attaches them again.`,
+						)}
 						<Design.TableRow
 							label="Clear everything"
-							subLabel="The history and the cached messages on this device."
+							subLabel="The history, the cached messages and the saved attachments on this device."
 							icon={icon('TrashIcon')}
 							variant="danger"
 							onPress={() =>
 								confirm(
 									'Clear everything?',
-									'This removes the history and every cached message from this device. It cannot be undone.',
+									'This removes the history, every cached message and every saved attachment from this device. It cannot be undone.',
 									() => {
 										clearHistory()
 										clearCache()
+										clearAttachments()
 									},
+								)
+							}
+						/>
+						<Design.TableRow
+							label="Clear saved attachments"
+							subLabel="Only the photos and files of deleted messages saved on this device. The history stays."
+							icon={icon('ImageIcon')}
+							variant="danger"
+							onPress={() =>
+								confirm(
+									'Clear saved attachments?',
+									'This removes every saved photo and file of deleted messages from this device. The history keeps the messages. It cannot be undone.',
+									clearAttachments,
 								)
 							}
 						/>
@@ -589,7 +619,7 @@ function Screens({
 
 /** How full the message cache is; read again every 2 seconds while shown. */
 function CacheMeter({ read }: { read(): CacheInfo }) {
-	const [{ size, limit, bytes, files }, setCache] = useState(read)
+	const [{ size, limit, bytes, files, attachments }, setCache] = useState(read)
 	useEffect(() => {
 		const timer = setInterval(() => setCache(read()), 2000)
 		return () => clearInterval(timer)
@@ -630,8 +660,13 @@ function CacheMeter({ read }: { read(): CacheInfo }) {
 			</View>
 			<Design.Text variant="text-xs/normal" color="text-muted">
 				{files
-					? `Saved on the phone: ${formatBytes(bytes)} in ${files} ${files === 1 ? 'file' : 'files'}.`
-					: 'Not saved on the phone yet.'}
+					? `Messages saved on the phone: ${formatBytes(bytes)} in ${files} ${files === 1 ? 'file' : 'files'}.`
+					: 'Messages not saved on the phone yet.'}
+			</Design.Text>
+			<Design.Text variant="text-xs/normal" color="text-muted">
+				{attachments.files
+					? `Attachments of deleted messages: ${formatBytes(attachments.bytes)} in ${attachments.files} ${attachments.files === 1 ? 'file' : 'files'}.`
+					: 'No attachments of deleted messages saved.'}
 			</Design.Text>
 			<Design.Text variant="text-xs/normal" color="text-muted">
 				{share >= 1

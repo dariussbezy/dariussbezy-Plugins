@@ -50,6 +50,8 @@ export const DefaultSettings = {
 	keepDMs: true,
 	persist: true,
 	rememberReceived: true,
+	/** Saves the photos and files of a message the moment it is deleted (Discord removes them soon after). */
+	saveAttachments: true,
 	retentionDays: 7,
 	retainDeleted: true,
 	/** A "Deleted" / "Edited" tag next to the name, like Discord's app tag. */

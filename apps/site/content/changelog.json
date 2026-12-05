@@ -1,5 +1,18 @@
 [
 	{
+		"date": "2026-12-06",
+		"slug": "2026-12-06-adv-message-logger-3-4",
+		"title": "Adv. Message Logger saves the attachments of deleted messages",
+		"new": [],
+		"updated": [
+			{
+				"id": "dariuss.advanced-message-logger",
+				"version": "3.4.0",
+				"text": "Photos, videos and files up to 25 MB are saved on the phone the moment a message is deleted, since Discord removes them from its servers soon after. A reply to a deleted message puts its saved files in the chat bar, so they are sent again with the quote instead of an “(1 attachment)” note. The settings show apart how much the saved messages and the saved attachments take, and a new button clears only the saved attachments; Clear everything removes them too. Saved files are removed with their history entry. You can turn this off with Save attachments of deleted messages."
+			}
+		]
+	},
+	{
 		"date": "2026-12-05",
 		"slug": "2026-12-05-jumps-and-restored-deletions",
 		"title": "Deleted messages stay after a restart, jumps land like notifications",
