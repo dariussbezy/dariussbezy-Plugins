@@ -845,6 +845,19 @@
               "version": "*"
             }
           }
+        },
+        "2.5.0": {
+          "url": "https://raw.githubusercontent.com/dariussbezy/dariussbezy-Plugins/7b060855027116e7aaf4ba53ca19f1ced5162bf6/pool/dariuss.quick-translate@2.5.0.zip",
+          "sha256": "93df10a78e37708ce742c0b579a349aa947f5b7f980242a3a9b901b7f096abeb",
+          "size": 31189,
+          "dependencies": {
+            "valenced.api": {
+              "version": ">=1 <2"
+            },
+            "discord": {
+              "version": "*"
+            }
+          }
         }
       },
       "name": "Quick Translate",
@@ -852,7 +865,7 @@
       "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
       "icon": "LanguageIcon",
       "channels": {
-        "latest": "2.4.4"
+        "latest": "2.5.0"
       }
     },
     "dariuss.voice-messages-to-text": {
