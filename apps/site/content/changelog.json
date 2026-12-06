@@ -1,6 +1,19 @@
 [
 	{
 		"date": "2026-12-06",
+		"slug": "2026-12-06-adv-message-logger-3-5",
+		"title": "Adv. Message Logger: clearer replies to deleted replies, silent messages keep their bell",
+		"new": [],
+		"updated": [
+			{
+				"id": "dariuss.advanced-message-logger",
+				"version": "3.5.0",
+				"text": "A reply to a deleted message that was itself a reply now shows who it answered, like @author → @person: text, and that person is mentioned without being pinged. A quote at the start of the deleted message is left out, since Discord shows only one level of quote. Deleted silent messages shown again after a restart keep their bell, and a partial copy of a message sent by Discord no longer empties the saved text."
+			}
+		]
+	},
+	{
+		"date": "2026-12-06",
 		"slug": "2026-12-06-quick-translate-2-5",
 		"title": "Quick Translate translates by language and picks chats step by step",
 		"new": [],

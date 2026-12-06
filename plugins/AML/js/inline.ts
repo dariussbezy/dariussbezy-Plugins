@@ -852,7 +852,8 @@ export function createInline(host: InlineHost) {
 				before.original?.timestamp ??
 				new Date(Number((id >> 22n) + 1420070400000n)).toISOString(),
 			state: 'SENT',
-			flags: 0,
+			// Its own flags (a silent message keeps its bell), never "only you can see this".
+			flags: Number(before.original?.flags ?? 0) & ~(1 << 6),
 			type: 0,
 			attachments: before.original?.attachments ?? [],
 			embeds: before.original?.embeds ?? [],
@@ -1000,6 +1001,58 @@ export function createInline(host: InlineHost) {
 		} as T
 	}
 
+	const userName = (id: string) =>
+		(
+			Stores.UserStore as unknown as
+				| { getUser?(id: string): { username?: string } | undefined }
+				| undefined
+		)?.getUser?.(id)?.username
+
+	/**
+	 * The text of a deleted message and who it answered. A quote at its start (how a reply to a
+	 * deleted message is sent) is left out, since Discord shows one level of quote only; it names
+	 * who was answered when the message itself was not a reply.
+	 */
+	function replyParts(snapshot: Entry['before']) {
+		type Author = { author?: { id?: string; username?: string } } | undefined
+		const original = snapshot.original as
+			| {
+					referenced_message?: Author | null
+					message_reference?: { message_id?: string; channel_id?: string }
+			  }
+			| undefined
+		const reference = original?.message_reference
+		let author = original?.referenced_message?.author
+		let target: { id?: string; name?: string } | undefined = author?.username
+			? { id: author.id, name: author.username }
+			: undefined
+		if (!target && reference?.message_id) {
+			const { message_id: id, channel_id: channelId } = reference
+			author = (getMessage(channelId ?? snapshot.channelId, id) as Author)
+				?.author
+			const logged = host
+				.entries()
+				.find(entry => entry.before.id === id)?.before
+			if (author?.username) target = { id: author.id, name: author.username }
+			else if (logged) target = { id: logged.authorId, name: logged.author }
+		}
+		let text = String(snapshot.original?.content ?? snapshot.content).trim()
+		const lines = text.split('\n')
+		let quoted = 0
+		while (quoted < lines.length && /^>\s?/.test(lines[quoted])) quoted++
+		if (quoted && quoted < lines.length) {
+			const named = lines[0].match(
+				/^>\s*(?:<@!?(\d+)>|@([^\s:]+))(?:\s*→\s*(?:<@!?\d+>|@[^:]+))?:/,
+			)
+			if (!target && named)
+				target = named[1]
+					? { id: named[1], name: userName(named[1]) ?? named[1] }
+					: { name: named[2] }
+			text = lines.slice(quoted).join('\n').trim()
+		}
+		return { text, target }
+	}
+
 	/** Turns a reply to a retained deleted message into a message that quotes it. */
 	function quoteDeleted<T extends unknown[]>(args: T): T {
 		const [channelId, message, , options] = args as unknown as [
@@ -1031,7 +1084,7 @@ export function createInline(host: InlineHost) {
 			0,
 			total - (host.files.get(snapshot.channelId, snapshot.id)?.length ?? 0),
 		)
-		const text = String(snapshot.original?.content ?? snapshot.content).trim()
+		const { text, target } = replyParts(snapshot)
 		const parts = [
 			text,
 			files
@@ -1039,31 +1092,46 @@ export function createInline(host: InlineHost) {
 				: '',
 		].filter(Boolean)
 		const own = message.content ?? ''
-		const room = Math.max(0, 1990 - own.length - mention.length)
+		// Who the deleted message answered, written like the author, without pinging that person.
+		const answered =
+			target && (asName || !target.id ? `@${target.name}` : `<@${target.id}>`)
+		const header = answered ? `${mention} → ${answered}` : mention
+		const room = Math.max(0, 1990 - own.length - header.length)
 		let quoted = parts.join(' ') || '(No text)'
 		if (quoted.length > room)
 			quoted = `${quoted.slice(0, Math.max(0, room - 1))}…`
-		const quote = `${mention}: ${quoted}`
+		const quote = `${header}: ${quoted}`
 			.split('\n')
 			.map(line => `> ${line}`)
 			.join('\n')
 		const next = [...args]
 		next[1] = { ...message, content: room ? `${quote}\n${own}` : own }
 		const { replied_user: _, ...mentions } = options.allowedMentions ?? {}
-		if (silent) {
-			// Users mentioned in your own text still get pinged; only the quoted author does not.
-			const users = [...own.matchAll(/<@!?(\d+)>/g)]
-				.map(match => match[1])
-				.filter(id => id !== snapshot.authorId)
+		const unpinged = target?.id && !asName ? target.id : undefined
+		if (silent || unpinged) {
+			// Users mentioned in your own text still get pinged. The quoted author is pinged only with the
+			// reply's ping on, the person it answered never.
+			const written = [...own.matchAll(/<@!?(\d+)>/g)].map(match => match[1])
+			const users = new Set(written)
+			if (!silent && !asName) users.add(snapshot.authorId)
+			// Unless you wrote that person's mention yourself.
+			if (
+				unpinged &&
+				unpinged !== snapshot.authorId &&
+				!written.includes(unpinged)
+			)
+				users.delete(unpinged)
 			mentions.parse = (
 				mentions.parse ?? ['users', 'roles', 'everyone']
 			).filter(kind => kind !== 'users')
-			mentions.users = [...new Set(users)]
+			mentions.users = [...users]
 		}
 		next[3] = {
 			...options,
 			messageReference: undefined,
-			...(options.allowedMentions ? { allowedMentions: mentions } : {}),
+			...(options.allowedMentions || unpinged
+				? { allowedMentions: mentions }
+				: {}),
 		}
 		return next as T
 	}

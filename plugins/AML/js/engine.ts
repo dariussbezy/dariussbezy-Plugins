@@ -132,8 +132,15 @@ export function createEngine(env: Env) {
 	): Snapshot | undefined {
 		const author = message.author
 		if (!message.id || !(author?.id || old?.authorId)) return
-		const content =
+		let content =
 			typeof message.content === 'string' ? message.content : undefined
+		// An empty text that is not an edit (a partial copy of the message) keeps the known one.
+		if (
+			content === '' &&
+			old?.content &&
+			editedAt(message) === editedAt(old.original)
+		)
+			content = undefined
 		const changed = content !== undefined && content !== old?.content
 		const reference = message.message_reference
 		const referenceId =
