@@ -1,6 +1,19 @@
 [
 	{
 		"date": "2026-12-06",
+		"slug": "2026-12-06-quick-translate-2-5",
+		"title": "Quick Translate translates by language and picks chats step by step",
+		"new": [],
+		"updated": [
+			{
+				"id": "dariuss.quick-translate",
+				"version": "2.5.0",
+				"text": "Automatic translation is now picked step by step: first direct messages or servers, then a whole server (with channels added later) or only some of its channels, which load only when you open that server. Threads follow their channel. A new option, Automatic by language, translates new messages in the chat you have open when they are not in your incoming language; Google, or Microsoft when it fails, only tells the language, and your own services translate. Languages can be excluded, and messages with a single letter or digit are left alone. All settings are now on one page instead of three tabs."
+			}
+		]
+	},
+	{
+		"date": "2026-12-06",
 		"slug": "2026-12-06-adv-message-logger-3-4",
 		"title": "Adv. Message Logger saves the attachments of deleted messages",
 		"new": [],

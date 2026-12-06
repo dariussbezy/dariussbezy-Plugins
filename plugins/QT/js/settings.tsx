@@ -2,7 +2,6 @@ import { getAssetIdByName } from '@valenced/assets'
 import { TableRowAssetIcon } from '@valenced/components'
 import Page from '@valenced/components/Page'
 import { Design } from '@valenced/discord/design'
-import { useState } from 'react'
 import { Linking, ScrollView } from 'react-native'
 import manifest from '../manifest.json'
 import { setArmed } from './draft'
@@ -18,6 +17,7 @@ import {
 	DEFAULT_GROQ_MODEL,
 	DEFAULT_PROVIDER_ORDER,
 	languageLabel,
+	languageName,
 	MAX_FAVORITES,
 	usableProviders,
 } from './shared'
@@ -187,16 +187,8 @@ const GUIDE: readonly (readonly [string, string, string])[] = [
 	],
 ]
 
-type Tab = 'general' | 'languages' | 'more'
-const TABS: readonly (readonly [Tab, string])[] = [
-	['general', 'General'],
-	['languages', 'Languages'],
-	['more', 'History & help'],
-]
-
 export default function SettingsComponent() {
 	const settings = useSettings()
-	const [tab, setTab] = useState<Tab>('general')
 	const go = useGo()
 	const color = COLOR_PRESETS.find(
 		preset => preset.id === settings.translationColor,
@@ -206,293 +198,282 @@ export default function SettingsComponent() {
 		<ScrollView keyboardShouldPersistTaps="handled">
 			<Page>
 				<Design.Stack spacing={24}>
-					<Design.Stack direction="horizontal" spacing={8}>
-						{TABS.map(([id, label]) => (
-							<Design.Button
-								key={id}
-								text={label}
-								size="sm"
-								grow
-								variant={tab === id ? 'primary' : 'secondary'}
-								onPress={() => setTab(id)}
+					<Design.Stack spacing={24}>
+						<ServiceOrder />
+						<Design.Stack spacing={8}>
+							<Design.TextInput
+								label="DeepL API key"
+								description="Optional. Stored in this plugin’s local settings. Free API keys ending in :fx are supported."
+								placeholder="Paste your API key"
+								secureTextEntry
+								defaultValue={settings.deeplApiKey}
+								onChange={deeplApiKey =>
+									updateSettings({ deeplApiKey: deeplApiKey.trim() })
+								}
+							/>
+							<Design.TextInput
+								label="Groq API key"
+								description="Optional. Enables AI translation with Groq. The text you translate is sent to Groq. The key is stored in this plugin’s local settings."
+								placeholder="gsk_…"
+								secureTextEntry
+								defaultValue={settings.groqApiKey}
+								onChange={groqApiKey =>
+									updateSettings({ groqApiKey: groqApiKey.trim() })
+								}
+							/>
+						</Design.Stack>
+						<Design.TableRowGroup title="Get a free Groq API key">
+							<Design.TableRow
+								icon={<TableRowAssetIcon name="CircleInformationIcon" />}
+								label="Steps"
+								subLabel={GROQ_STEPS}
+								subLabelLineClamp={12}
+							/>
+							<Design.TableRow
+								icon={<TableRowAssetIcon name="LinkIcon" />}
+								label="Open the Groq console"
+								subLabel="console.groq.com/keys"
+								arrow
+								onPress={() => void Linking.openURL(GROQ_KEYS_URL)}
+							/>
+						</Design.TableRowGroup>
+						<Design.TextInput
+							label="Groq model"
+							description={`The AI model used for translation. Leave ${DEFAULT_GROQ_MODEL} unless Groq retires it or you prefer another model from its model list.`}
+							placeholder={DEFAULT_GROQ_MODEL}
+							defaultValue={settings.groqModel}
+							onChange={groqModel =>
+								updateSettings({ groqModel: groqModel.trim() })
+							}
+						/>
+					</Design.Stack>
+					<Design.TableRowGroup title="Languages">
+						<Design.TableRow
+							icon={<TableRowAssetIcon name="ArrowAngleRightUpIcon" />}
+							label="Translate my messages to"
+							subLabel={languageLabel(settings.targetOut)}
+							arrow
+							onPress={() =>
+								go('language', 'Translate my messages to', {
+									field: 'targetOut',
+								})
+							}
+						/>
+						<Design.TableRow
+							icon={<TableRowAssetIcon name="PencilIcon" />}
+							label="My messages are written in"
+							subLabel={languageLabel(settings.sourceOut)}
+							arrow
+							onPress={() =>
+								go('language', 'My messages are written in', {
+									field: 'sourceOut',
+									withAuto: true,
+								})
+							}
+						/>
+						<Design.TableRow
+							icon={<TableRowAssetIcon name="ArrowAngleLeftUpIcon" />}
+							label="Quick translate messages to"
+							subLabel={languageLabel(settings.targetIn)}
+							arrow
+							onPress={() =>
+								go('language', 'Quick translate messages to', {
+									field: 'targetIn',
+								})
+							}
+						/>
+						<Design.TableRow
+							icon={<TableRowAssetIcon name="StarIcon" />}
+							label="Quick languages"
+							subLabel={`${settings.favLangs.length} of ${MAX_FAVORITES} selected`}
+							arrow
+							onPress={() => go('quick', 'Quick languages')}
+						/>
+					</Design.TableRowGroup>
+					<Design.TableRowGroup title="Words">
+						<Design.TableRow
+							icon={<TableRowAssetIcon name="LockIcon" />}
+							label="Keep words unchanged"
+							subLabel={`${settings.protectedWords.length} words`}
+							arrow
+							onPress={() => go('words', 'Keep words unchanged')}
+						/>
+						<Design.TableRow
+							icon={<TableRowAssetIcon name="LanguageIcon" />}
+							label="Word language rules"
+							subLabel={`${settings.wordLanguageRules.length} rules · Auto-detect only`}
+							arrow
+							onPress={() => go('rules', 'Word language rules')}
+						/>
+					</Design.TableRowGroup>
+					<Design.Stack spacing={8}>
+						<Design.TableRowGroup title="Chat composer">
+							<Switch
+								name="showButton"
+								icon="LanguageIcon"
+								label="Show translate button"
+								subLabel="Show the translate control in the chat composer."
+								onChange={value => value || setArmed(null)}
+							/>
+							<Switch
+								name="translateSelection"
+								icon="PencilIcon"
+								label="Translate selected text only"
+								subLabel="When part of a draft is selected, translate just that part and leave the rest as typed."
+							/>
+							<Switch
+								name="draftBeforeSend"
+								icon="ChatMarkUnreadIcon"
+								label="Translate before sending"
+								subLabel="Send becomes Translate; tap again to send."
+								onChange={() => setArmed(null)}
+							/>
+							<Switch
+								name="highlightDraftButton"
+								icon="PaintPaletteIcon"
+								label="Highlight Translate Draft button"
+								subLabel="Use a blue Send-style button for Translate Draft."
+							/>
+							<Switch
+								name="rememberLanguagesPerChat"
+								icon="ChatMarkUnreadIcon"
+								label="Remember language per chat"
+								subLabel="Store each chat’s default language separately."
+							/>
+							<Switch
+								name="keepArmed"
+								icon="SettingsIcon"
+								label="Keep translate active"
+								subLabel="In normal mode, keep translating sent messages until you turn it off."
+							/>
+							<Switch
+								name="hideGiftButton"
+								icon="GiftIcon"
+								label="Hide Gift button"
+								subLabel="Hide the Gift button in the chat composer."
+								onChange={() => toast('Restart Discord to apply this setting')}
+							/>
+						</Design.TableRowGroup>
+						<Design.TableRadioGroup<Anchor>
+							title="Button position"
+							description="With the button next to Send, hold it and tap Turn off Translate to stop translating."
+							value={settings.anchor}
+							onChange={anchor => updateSettings({ anchor })}
+						>
+							<Design.TableRadioRow
+								value="actions"
+								label="Next to the + button"
+							/>
+							<Design.TableRadioRow
+								value="send"
+								label="Next to the Send button"
+							/>
+						</Design.TableRadioGroup>
+					</Design.Stack>
+					<Design.TableRowGroup title="Appearance">
+						<Switch
+							name="immersive"
+							icon="PencilIcon"
+							label="Immersive translation"
+							subLabel="Show the translation below the original message. Turn off to replace its text."
+							onChange={refreshAll}
+						/>
+						<Switch
+							name="showSourceLanguage"
+							icon="LanguageIcon"
+							label="Show detected source language"
+							subLabel="Show a compact source → target line below the translation."
+							onChange={refreshAll}
+						/>
+						<Design.TableRow
+							icon={<TableRowAssetIcon name="PaintPaletteIcon" />}
+							label="Translation color"
+							trailing={
+								<Design.TableRow.TrailingText text={color?.label ?? 'Custom'} />
+							}
+							arrow
+							onPress={() => go('color', 'Translation color')}
+						/>
+					</Design.TableRowGroup>
+					<Design.TableRowGroup title="Incoming messages">
+						<Switch
+							name="autoIncomingImmersive"
+							icon="BellIcon"
+							label="Immersive auto-translate"
+							subLabel="Show auto-translations below the original."
+							onChange={refreshAll}
+						/>
+						<Design.TableRow
+							icon={<TableRowAssetIcon name="ChatMarkUnreadIcon" />}
+							label="Automatic servers, channels and DMs"
+							subLabel={`${settings.autoGuildIds.length} servers, ${settings.autoChannelIds.length} channels and DMs`}
+							arrow
+							onPress={() => go('channels', 'Automatic translation')}
+						/>
+						<Switch
+							name="autoByLanguage"
+							icon="LanguageIcon"
+							label="Automatic by language"
+							subLabel={`In the open chat, new messages not in ${languageName(settings.targetIn)} are translated. Google, or Microsoft when it fails, only tells the language; your services translate.`}
+						/>
+						{settings.autoByLanguage && (
+							<Design.TableRow
+								icon={<TableRowAssetIcon name="CircleXIcon" />}
+								label="Excluded languages"
+								subLabel={
+									settings.autoExcludedLanguages.length
+										? settings.autoExcludedLanguages
+												.map(languageName)
+												.join(', ')
+										: 'None'
+								}
+								arrow
+								onPress={() => go('excludedLanguages', 'Excluded languages')}
+							/>
+						)}
+					</Design.TableRowGroup>
+					<Design.TableRowGroup
+						title="Translation history"
+						description="Clearing removes saved history and message translations. Saved translations are only shown under messages; they are never reused instead of asking the service."
+					>
+						<Switch
+							name="saveHistory"
+							icon="ClockIcon"
+							label="Save translation history"
+							subLabel="Store translated messages and drafts locally in Translation history."
+						/>
+						<Design.TableSwitchRow
+							icon={<TableRowAssetIcon name="ClipboardListIcon" />}
+							label="Keep translations after restart"
+							subLabel="Restore saved translations when Discord restarts."
+							value={settings.keepMessageTranslations}
+							onValueChange={setKeepTranslations}
+						/>
+						<Design.TableRow
+							icon={<TableRowAssetIcon name="ClockIcon" />}
+							label="Translation history"
+							subLabel={`${settings.historyEntries.length} saved locally`}
+							arrow
+							onPress={() => go('history', 'Translation history')}
+						/>
+						<Design.TableRow
+							variant="danger"
+							icon={<TableRowAssetIcon variant="danger" name="TrashIcon" />}
+							label="Clear translation history"
+							onPress={clearTranslationData}
+						/>
+					</Design.TableRowGroup>
+					<Design.TableRowGroup title="Quick guide">
+						{GUIDE.map(([label, icon, subLabel]) => (
+							<Design.TableRow
+								key={label}
+								icon={<TableRowAssetIcon name={icon} />}
+								label={label}
+								subLabel={subLabel}
+								subLabelLineClamp={12}
 							/>
 						))}
-					</Design.Stack>
-					{tab === 'general' && (
-						<Design.Stack spacing={24}>
-							<ServiceOrder />
-							<Design.Stack spacing={8}>
-								<Design.TextInput
-									label="DeepL API key"
-									description="Optional. Stored in this plugin’s local settings. Free API keys ending in :fx are supported."
-									placeholder="Paste your API key"
-									secureTextEntry
-									defaultValue={settings.deeplApiKey}
-									onChange={deeplApiKey =>
-										updateSettings({ deeplApiKey: deeplApiKey.trim() })
-									}
-								/>
-								<Design.TextInput
-									label="Groq API key"
-									description="Optional. Enables AI translation with Groq. The text you translate is sent to Groq. The key is stored in this plugin’s local settings."
-									placeholder="gsk_…"
-									secureTextEntry
-									defaultValue={settings.groqApiKey}
-									onChange={groqApiKey =>
-										updateSettings({ groqApiKey: groqApiKey.trim() })
-									}
-								/>
-							</Design.Stack>
-							<Design.TableRowGroup title="Get a free Groq API key">
-								<Design.TableRow
-									icon={<TableRowAssetIcon name="CircleInformationIcon" />}
-									label="Steps"
-									subLabel={GROQ_STEPS}
-									subLabelLineClamp={12}
-								/>
-								<Design.TableRow
-									icon={<TableRowAssetIcon name="LinkIcon" />}
-									label="Open the Groq console"
-									subLabel="console.groq.com/keys"
-									arrow
-									onPress={() => void Linking.openURL(GROQ_KEYS_URL)}
-								/>
-							</Design.TableRowGroup>
-							<Design.TextInput
-								label="Groq model"
-								description={`The AI model used for translation. Leave ${DEFAULT_GROQ_MODEL} unless Groq retires it or you prefer another model from its model list.`}
-								placeholder={DEFAULT_GROQ_MODEL}
-								defaultValue={settings.groqModel}
-								onChange={groqModel =>
-									updateSettings({ groqModel: groqModel.trim() })
-								}
-							/>
-						</Design.Stack>
-					)}
-					{tab === 'languages' && (
-						<Design.TableRowGroup title="Words">
-							<Design.TableRow
-								icon={<TableRowAssetIcon name="LockIcon" />}
-								label="Keep words unchanged"
-								subLabel={`${settings.protectedWords.length} words`}
-								arrow
-								onPress={() => go('words', 'Keep words unchanged')}
-							/>
-							<Design.TableRow
-								icon={<TableRowAssetIcon name="LanguageIcon" />}
-								label="Word language rules"
-								subLabel={`${settings.wordLanguageRules.length} rules · Auto-detect only`}
-								arrow
-								onPress={() => go('rules', 'Word language rules')}
-							/>
-						</Design.TableRowGroup>
-					)}
-					{tab === 'languages' && (
-						<Design.TableRowGroup title="Languages">
-							<Design.TableRow
-								icon={<TableRowAssetIcon name="ArrowAngleRightUpIcon" />}
-								label="Translate my messages to"
-								subLabel={languageLabel(settings.targetOut)}
-								arrow
-								onPress={() =>
-									go('language', 'Translate my messages to', {
-										field: 'targetOut',
-									})
-								}
-							/>
-							<Design.TableRow
-								icon={<TableRowAssetIcon name="PencilIcon" />}
-								label="My messages are written in"
-								subLabel={languageLabel(settings.sourceOut)}
-								arrow
-								onPress={() =>
-									go('language', 'My messages are written in', {
-										field: 'sourceOut',
-										withAuto: true,
-									})
-								}
-							/>
-							<Design.TableRow
-								icon={<TableRowAssetIcon name="ArrowAngleLeftUpIcon" />}
-								label="Quick translate messages to"
-								subLabel={languageLabel(settings.targetIn)}
-								arrow
-								onPress={() =>
-									go('language', 'Quick translate messages to', {
-										field: 'targetIn',
-									})
-								}
-							/>
-							<Design.TableRow
-								icon={<TableRowAssetIcon name="StarIcon" />}
-								label="Quick languages"
-								subLabel={`${settings.favLangs.length} of ${MAX_FAVORITES} selected`}
-								arrow
-								onPress={() => go('quick', 'Quick languages')}
-							/>
-						</Design.TableRowGroup>
-					)}
-					{tab === 'general' && (
-						<Design.Stack spacing={8}>
-							<Design.TableRowGroup title="Chat composer">
-								<Switch
-									name="showButton"
-									icon="LanguageIcon"
-									label="Show translate button"
-									subLabel="Show the translate control in the chat composer."
-									onChange={value => value || setArmed(null)}
-								/>
-								<Switch
-									name="translateSelection"
-									icon="PencilIcon"
-									label="Translate selected text only"
-									subLabel="When part of a draft is selected, translate just that part and leave the rest as typed."
-								/>
-								<Switch
-									name="draftBeforeSend"
-									icon="ChatMarkUnreadIcon"
-									label="Translate before sending"
-									subLabel="Send becomes Translate; tap again to send."
-									onChange={() => setArmed(null)}
-								/>
-								<Switch
-									name="highlightDraftButton"
-									icon="PaintPaletteIcon"
-									label="Highlight Translate Draft button"
-									subLabel="Use a blue Send-style button for Translate Draft."
-								/>
-								<Switch
-									name="rememberLanguagesPerChat"
-									icon="ChatMarkUnreadIcon"
-									label="Remember language per chat"
-									subLabel="Store each chat’s default language separately."
-								/>
-								<Switch
-									name="keepArmed"
-									icon="SettingsIcon"
-									label="Keep translate active"
-									subLabel="In normal mode, keep translating sent messages until you turn it off."
-								/>
-								<Switch
-									name="hideGiftButton"
-									icon="GiftIcon"
-									label="Hide Gift button"
-									subLabel="Hide the Gift button in the chat composer."
-									onChange={() =>
-										toast('Restart Discord to apply this setting')
-									}
-								/>
-							</Design.TableRowGroup>
-							<Design.TableRadioGroup<Anchor>
-								title="Button position"
-								description="With the button next to Send, hold it and tap Turn off Translate to stop translating."
-								value={settings.anchor}
-								onChange={anchor => updateSettings({ anchor })}
-							>
-								<Design.TableRadioRow
-									value="actions"
-									label="Next to the + button"
-								/>
-								<Design.TableRadioRow
-									value="send"
-									label="Next to the Send button"
-								/>
-							</Design.TableRadioGroup>
-						</Design.Stack>
-					)}
-					{tab === 'general' && (
-						<Design.TableRowGroup title="Appearance">
-							<Switch
-								name="immersive"
-								icon="PencilIcon"
-								label="Immersive translation"
-								subLabel="Show the translation below the original message. Turn off to replace its text."
-								onChange={refreshAll}
-							/>
-							<Switch
-								name="showSourceLanguage"
-								icon="LanguageIcon"
-								label="Show detected source language"
-								subLabel="Show a compact source → target line below the translation."
-								onChange={refreshAll}
-							/>
-							<Design.TableRow
-								icon={<TableRowAssetIcon name="PaintPaletteIcon" />}
-								label="Translation color"
-								trailing={
-									<Design.TableRow.TrailingText
-										text={color?.label ?? 'Custom'}
-									/>
-								}
-								arrow
-								onPress={() => go('color', 'Translation color')}
-							/>
-						</Design.TableRowGroup>
-					)}
-					{tab === 'more' && (
-						<Design.TableRowGroup title="Incoming messages">
-							<Switch
-								name="autoIncomingImmersive"
-								icon="BellIcon"
-								label="Immersive auto-translate"
-								subLabel="Show auto-translations below the original."
-								onChange={refreshAll}
-							/>
-							<Design.TableRow
-								icon={<TableRowAssetIcon name="ChatMarkUnreadIcon" />}
-								label="Automatic channels and DMs"
-								subLabel={`${settings.autoChannelIds.length} selected`}
-								arrow
-								onPress={() => go('channels', 'Automatic channels and DMs')}
-							/>
-						</Design.TableRowGroup>
-					)}
-					{tab === 'more' && (
-						<Design.TableRowGroup
-							title="Translation history"
-							description="Clearing removes saved history and message translations. Saved translations are only shown under messages; they are never reused instead of asking the service."
-						>
-							<Switch
-								name="saveHistory"
-								icon="ClockIcon"
-								label="Save translation history"
-								subLabel="Store translated messages and drafts locally in Translation history."
-							/>
-							<Design.TableSwitchRow
-								icon={<TableRowAssetIcon name="ClipboardListIcon" />}
-								label="Keep translations after restart"
-								subLabel="Restore saved translations when Discord restarts."
-								value={settings.keepMessageTranslations}
-								onValueChange={setKeepTranslations}
-							/>
-							<Design.TableRow
-								icon={<TableRowAssetIcon name="ClockIcon" />}
-								label="Translation history"
-								subLabel={`${settings.historyEntries.length} saved locally`}
-								arrow
-								onPress={() => go('history', 'Translation history')}
-							/>
-							<Design.TableRow
-								variant="danger"
-								icon={<TableRowAssetIcon variant="danger" name="TrashIcon" />}
-								label="Clear translation history"
-								onPress={clearTranslationData}
-							/>
-						</Design.TableRowGroup>
-					)}
-					{tab === 'more' && (
-						<Design.TableRowGroup title="Quick guide">
-							{GUIDE.map(([label, icon, subLabel]) => (
-								<Design.TableRow
-									key={label}
-									icon={<TableRowAssetIcon name={icon} />}
-									label={label}
-									subLabel={subLabel}
-									subLabelLineClamp={12}
-								/>
-							))}
-						</Design.TableRowGroup>
-					)}
+					</Design.TableRowGroup>
 					<Design.Text
 						variant="text-xs/normal"
 						color="text-muted"

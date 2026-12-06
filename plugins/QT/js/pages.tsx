@@ -517,83 +517,235 @@ function HistoryPage() {
 	)
 }
 
+/** Adds or removes an id from a list setting. */
+const toggled = (list: string[], id: string) =>
+	list.includes(id) ? list.filter(item => item !== id) : [...list, id]
+
+/** First step: DMs or servers, so no long list loads at once. */
 function AutoChannelsPage() {
+	const { autoChannelIds, autoGuildIds } = useSettings()
+	const go = useGo()
+	const dmIds = new Set(privateChannelIds().map(String))
+	const dmCount = autoChannelIds.filter(id => dmIds.has(id)).length
+	const channelCount = autoChannelIds.length - dmCount
+	const serverLabel = [
+		autoGuildIds.length &&
+			`${autoGuildIds.length} whole ${autoGuildIds.length === 1 ? 'server' : 'servers'}`,
+		channelCount &&
+			`${channelCount} ${channelCount === 1 ? 'channel' : 'channels'}`,
+	]
+		.filter(Boolean)
+		.join(', ')
+	return (
+		<Page>
+			<Design.TableRowGroup
+				title="Translate new messages automatically in"
+				description="New incoming messages in what you select are translated to your incoming language."
+			>
+				<Design.TableRow
+					icon={<TableRowAssetIcon name="ChatIcon" />}
+					label="Direct messages"
+					subLabel={dmCount ? `${dmCount} selected` : 'None selected'}
+					arrow
+					onPress={() => go('autoDms', 'Direct messages')}
+				/>
+				<Design.TableRow
+					icon={<TableRowAssetIcon name="ServerIcon" />}
+					label="Servers"
+					subLabel={serverLabel || 'None selected'}
+					arrow
+					onPress={() => go('autoServers', 'Servers')}
+				/>
+			</Design.TableRowGroup>
+		</Page>
+	)
+}
+
+function AutoDmsPage() {
 	const { autoChannelIds } = useSettings()
 	const [query, setQuery] = useState('')
 	const needle = query.trim().toLowerCase()
-
-	const toggle = (id: string) =>
-		updateSettings({
-			autoChannelIds: autoChannelIds.includes(id)
-				? autoChannelIds.filter(item => item !== id)
-				: [...autoChannelIds, id],
-		})
-	const row = (id: string, icon: string, label: string, subLabel?: string) => (
-		<Design.TableCheckboxRow
-			key={id}
-			value={id}
-			icon={<TableRowAssetIcon name={icon} />}
-			label={label}
-			subLabel={subLabel}
-			checked={autoChannelIds.includes(id)}
-			onPress={() => toggle(id)}
-		/>
-	)
-
 	const dms = privateChannelIds()
 		.map(id => getChannel(String(id)))
 		.filter(channel => channel && isDM(channel))
 		.map(channel => ({ id: String(channel!.id), label: dmName(channel!) }))
 		.filter(dm => !needle || dm.label.toLowerCase().includes(needle))
-	const servers = guilds()
-		.map(guild => ({
-			guild,
-			channels: guildChannels(guild.id).filter(
-				channel =>
-					!needle ||
-					String(channel.name).toLowerCase().includes(needle) ||
-					String(guild.name).toLowerCase().includes(needle),
-			),
-		}))
-		.filter(server => server.channels.length)
-
 	return (
 		<Page>
-			<Design.Text variant="text-sm/normal" color="text-muted">
-				Select only the channels and DMs where new incoming messages should be
-				translated. {autoChannelIds.length} selected.
-			</Design.Text>
-			<SearchInput
-				value={query}
-				onChange={setQuery}
-				placeholder="Search channels, servers, or DMs"
-			/>
-			{dms.length > 0 && (
-				<Design.TableRowGroup title="Direct messages">
-					{dms.map(dm => row(dm.id, 'ChatIcon', dm.label))}
+			<SearchInput value={query} onChange={setQuery} placeholder="Search DMs" />
+			{dms.length ? (
+				<Design.TableRowGroup>
+					{dms.map(dm => (
+						<Design.TableCheckboxRow
+							key={dm.id}
+							value={dm.id}
+							icon={<TableRowAssetIcon name="ChatIcon" />}
+							label={dm.label}
+							checked={autoChannelIds.includes(dm.id)}
+							onPress={() =>
+								updateSettings({
+									autoChannelIds: toggled(autoChannelIds, dm.id),
+								})
+							}
+						/>
+					))}
 				</Design.TableRowGroup>
-			)}
-			{servers.map(({ guild, channels }) => (
-				<Design.TableRowGroup key={guild.id} title={guild.name || 'Server'}>
-					{channels.map(channel =>
-						row(
-							String(channel.id),
-							'HashmarkIcon',
-							`# ${channel.name}`,
-							channel.topic || undefined,
-						),
-					)}
-				</Design.TableRowGroup>
-			))}
-			{!dms.length && !servers.length && (
+			) : (
 				<Design.Text
 					variant="text-md/normal"
 					color="text-muted"
 					style={{ textAlign: 'center' }}
 				>
-					No channels or DMs found. Open them once so the channel list can load.
+					No DMs found.
 				</Design.Text>
 			)}
+		</Page>
+	)
+}
+
+function AutoServersPage() {
+	const { autoChannelIds, autoGuildIds } = useSettings()
+	const go = useGo()
+	const [query, setQuery] = useState('')
+	const needle = query.trim().toLowerCase()
+	const chosen = new Set(autoChannelIds)
+	const list = guilds().filter(
+		guild => !needle || String(guild.name).toLowerCase().includes(needle),
+	)
+	// Only the selected channels' servers are looked up, not every channel of every server.
+	const channelsIn = new Map<string, number>()
+	for (const id of chosen) {
+		const guildId = (getChannel(id) as { guild_id?: string } | undefined)
+			?.guild_id
+		if (guildId) channelsIn.set(guildId, (channelsIn.get(guildId) ?? 0) + 1)
+	}
+	return (
+		<Page>
+			<SearchInput
+				value={query}
+				onChange={setQuery}
+				placeholder="Search servers"
+			/>
+			<Design.TableRowGroup>
+				{list.map(guild => {
+					const count = channelsIn.get(guild.id) ?? 0
+					return (
+						<Design.TableRow
+							key={guild.id}
+							icon={<TableRowAssetIcon name="ServerIcon" />}
+							label={guild.name || 'Server'}
+							subLabel={
+								autoGuildIds.includes(guild.id)
+									? 'Whole server'
+									: count
+										? `${count} ${count === 1 ? 'channel' : 'channels'}`
+										: undefined
+							}
+							arrow
+							onPress={() =>
+								go('autoServer', guild.name || 'Server', { guildId: guild.id })
+							}
+						/>
+					)
+				})}
+			</Design.TableRowGroup>
+		</Page>
+	)
+}
+
+function AutoServerPage({ guildId }: { guildId: string }) {
+	const { autoChannelIds, autoGuildIds } = useSettings()
+	const [query, setQuery] = useState('')
+	const needle = query.trim().toLowerCase()
+	const whole = autoGuildIds.includes(guildId)
+	const channels = whole
+		? []
+		: guildChannels(guildId).filter(
+				channel =>
+					!needle || String(channel.name).toLowerCase().includes(needle),
+			)
+	return (
+		<Page>
+			<Design.TableRowGroup>
+				<Design.TableSwitchRow
+					icon={<TableRowAssetIcon name="ServerIcon" />}
+					label="Whole server"
+					subLabel="Every channel, including ones added later."
+					value={whole}
+					onValueChange={() =>
+						updateSettings({ autoGuildIds: toggled(autoGuildIds, guildId) })
+					}
+				/>
+			</Design.TableRowGroup>
+			{!whole && (
+				<>
+					<SearchInput
+						value={query}
+						onChange={setQuery}
+						placeholder="Search channels"
+					/>
+					<Design.TableRowGroup title="Only these channels">
+						{channels.map(channel => (
+							<Design.TableCheckboxRow
+								key={String(channel.id)}
+								value={String(channel.id)}
+								icon={<TableRowAssetIcon name="HashmarkIcon" />}
+								label={`# ${channel.name}`}
+								subLabel={channel.topic || undefined}
+								checked={autoChannelIds.includes(String(channel.id))}
+								onPress={() =>
+									updateSettings({
+										autoChannelIds: toggled(autoChannelIds, String(channel.id)),
+									})
+								}
+							/>
+						))}
+					</Design.TableRowGroup>
+					{!channels.length && (
+						<Design.Text
+							variant="text-md/normal"
+							color="text-muted"
+							style={{ textAlign: 'center' }}
+						>
+							No channels found. Open the server once so its channels load.
+						</Design.Text>
+					)}
+				</>
+			)}
+		</Page>
+	)
+}
+
+/** Languages that are never translated automatically by language. */
+function ExcludedLanguagesPage() {
+	const { autoExcludedLanguages } = useSettings()
+	const [query, setQuery] = useState('')
+	return (
+		<Page>
+			<SearchInput
+				value={query}
+				onChange={setQuery}
+				placeholder="Search language"
+			/>
+			<Design.TableRowGroup
+				title="Never translate automatically"
+				description={`${autoExcludedLanguages.length} selected`}
+			>
+				{filterLanguages(LANGUAGES, query).map(([code]) => (
+					<Design.TableCheckboxRow
+						key={code}
+						value={code}
+						label={languageLabel(code)}
+						subLabel={code}
+						checked={autoExcludedLanguages.includes(code)}
+						onPress={() =>
+							updateSettings({
+								autoExcludedLanguages: toggled(autoExcludedLanguages, code),
+							})
+						}
+					/>
+				))}
+			</Design.TableRowGroup>
 		</Page>
 	)
 }
@@ -606,6 +758,10 @@ const SCREENS = {
 	words: ProtectedWordsPage,
 	history: HistoryPage,
 	channels: AutoChannelsPage,
+	autoDms: AutoDmsPage,
+	autoServers: AutoServersPage,
+	autoServer: AutoServerPage,
+	excludedLanguages: ExcludedLanguagesPage,
 }
 type Screen = keyof typeof SCREENS
 

@@ -86,6 +86,11 @@ export interface Settings {
 	translationColor: string
 	autoIncomingImmersive: boolean
 	autoChannelIds: string[]
+	/** Servers whose every channel is translated automatically. */
+	autoGuildIds: string[]
+	/** New messages in the open chat that are not in the incoming language are translated. */
+	autoByLanguage: boolean
+	autoExcludedLanguages: string[]
 	protectedWords: string[]
 	wordLanguageRules: WordRule[]
 	saveHistory: boolean
@@ -117,6 +122,9 @@ export const DefaultSettings: Settings = {
 	translationColor: 'default',
 	autoIncomingImmersive: true,
 	autoChannelIds: [],
+	autoGuildIds: [],
+	autoByLanguage: false,
+	autoExcludedLanguages: [],
 	protectedWords: [],
 	wordLanguageRules: [],
 	saveHistory: true,

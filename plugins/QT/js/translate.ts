@@ -399,6 +399,18 @@ export function detectLanguage(
 	}, automatic)
 }
 
+/** The language of a text from the free services only: Google, then Microsoft. */
+export async function detectLanguageFree(text: string) {
+	try {
+		const code = await detectLanguage(text, undefined, true)
+		if (code) return code
+	} catch {
+		// Paused or failed: Microsoft is asked instead.
+	}
+	const result = await enqueue(() => microsoft(text, 'en', 'auto'), true)
+	return result.src && result.src !== 'auto' ? result.src : null
+}
+
 /** Translates an arbitrary text with one provider, bypassing rules and fallback. */
 export async function translateWith(
 	provider: Provider,

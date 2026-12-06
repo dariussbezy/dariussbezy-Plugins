@@ -1,6 +1,7 @@
 import { Dispatcher } from '@valenced/discord/common/flux'
 import {
 	channelOf,
+	currentChannelId,
 	currentUserId,
 	getChannel,
 	getMessage,
@@ -9,7 +10,12 @@ import {
 } from './env'
 import { languageName, ProviderLabels, usableProviders } from './shared'
 import { getSettings, updateSettings } from './store'
-import { cancelPending, notifyTranslated, translate } from './translate'
+import {
+	cancelPending,
+	detectLanguageFree,
+	notifyTranslated,
+	translate,
+} from './translate'
 import type { Message, MessageNode } from './env'
 import type { HistoryEntry, Provider, SavedTranslation } from './shared'
 
@@ -285,10 +291,53 @@ export function onIncomingMessage(event: {
 			})
 		return
 	}
-	if (!settings.autoChannelIds.includes(channelId) || autoSeen.has(id)) return
+	if (autoSeen.has(id)) return
+	const channel = getChannel(channelId) as
+		| { guild_id?: string; parent_id?: string }
+		| undefined
+	const chosen =
+		settings.autoChannelIds.includes(channelId) ||
+		(!!channel?.parent_id &&
+			settings.autoChannelIds.includes(channel.parent_id)) ||
+		(!!channel?.guild_id && settings.autoGuildIds.includes(channel.guild_id))
+	// By language: only the chat on screen, so not every message Discord receives is sent out.
+	const byLanguage =
+		!chosen && settings.autoByLanguage && channelId === currentChannelId()
+	if (!chosen && !byLanguage) return
 	autoSeen.add(id)
 	trim(autoSeen, 500)
-	void translateMessage(message, settings.targetIn, {
+	if (chosen) {
+		void translateMessage(message, settings.targetIn, {
+			silent: true,
+			autoIncoming: true,
+		})
+		return
+	}
+	void translateIfForeign(message, settings.targetIn)
+}
+
+const baseOf = (code: string) => code.toLowerCase().split('-')[0]
+
+/** Symbols, punctuation and emoji: not letters or digits. */
+const NotLetters = /[\s!-/:-@[-`{-~ -¿\uD800-\uDFFF]/g
+
+/**
+ * Asks a free service (Google, then Microsoft) only for the language. A message in another language
+ * than the incoming one, and not excluded, is then translated with the services in the settings.
+ */
+async function translateIfForeign(message: Message, target: string) {
+	// Links, mentions and custom emoji are not words.
+	const words = String(message.content ?? '')
+		.replace(/https?:\/\/\S+|<[@#:!&a-z0-9_]+>|:[\w~]+:/gi, ' ')
+		.replace(/\s+/g, ' ')
+		.trim()
+	// A single letter or digit tells no language.
+	if (words.replace(NotLetters, '').length < 2) return
+	const language = await detectLanguageFree(words).catch(() => null)
+	if (!language || baseOf(language) === baseOf(target)) return
+	const excluded = getSettings().autoExcludedLanguages.map(baseOf)
+	if (excluded.includes(baseOf(language))) return
+	await translateMessage(message, target, {
 		silent: true,
 		autoIncoming: true,
 	})
