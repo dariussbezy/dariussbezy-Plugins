@@ -1,0 +1,8 @@
+[
+  {
+    "name": "advanced-message-logger",
+    "description": "Keep deleted and edited messages visible in chat, and review them in a journal. Rusty port of Adv. Message Logger.",
+    "platform": "mobile",
+    "format": "js"
+  }
+]
