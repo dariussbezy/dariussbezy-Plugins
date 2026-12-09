@@ -1,8 +1,12 @@
 [
   {
     "name": "advanced-message-logger",
-    "description": "Keep deleted and edited messages visible in chat, and review them in a journal. Rusty port of Adv. Message Logger.",
+    "description": "Keep a local journal of edited and deleted messages, keep them visible in chat and compare edits. Rusty port of Adv. Message Logger.",
+    "author": "dariussbezy <908767091522420817> (https://github.com/dariussbezy \"GitHub\")",
+    "version": "3.1.0",
+    "url": "advanced-message-logger.wasm",
+    "sha256": "14b8daabe5c9159fdaf46e13ba57e4c19e06aa834aab70895cb3eb8f17e2081e",
     "platform": "mobile",
-    "format": "js"
+    "format": "wasm"
   }
 ]
